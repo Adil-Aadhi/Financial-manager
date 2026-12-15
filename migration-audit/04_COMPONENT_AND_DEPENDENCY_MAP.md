@@ -1,0 +1,18 @@
+# Component and dependency map
+
+| Feature surface | Component and state entry | Domain and backend dependency |
+|---|---|---|
+| Bootstrap, nav and contextual add | src/components/layout/{AppShell,TopNav,BottomNav,FABContext}.tsx and nav-items.ts | src/app/layout.tsx, src/app/(protected)/layout.tsx, activeOwner, offline bootstrap |
+| Auth and profile | src/components/auth/{LoginForm,RegisterForm,ForgotPasswordForm,AuthenticatedAppProvider,SignOutButton}.tsx and src/components/profile/{SettingsPageContent,ProfileSettingsForm,OfflineProfileSettingsForm}.tsx | src/lib/supabase/{client,server,proxy,profile}.ts and src/app/actions/{auth,profile}.ts |
+| Dashboard and chart | src/components/home/{OfflineHomeDashboard,CashFlowChart}.tsx and tracker/budget home cards | calculateDashboard, month.ts, format.ts, selected owner snapshot |
+| Account list, detail, lifecycle | src/components/accounts/{OfflineAccountList,SortableAccountCardList,OfflineAccountDetails,OfflineAccountTrashList,ArchivedAccountList,AccountModals,AddAccountModal,AccountFABRegistrar}.tsx | src/lib/{accounts,accountSummary,transactionCardOrder}.ts, src/app/actions/accounts.ts, offline/mutations.ts |
+| Transaction capture/history | src/components/transactions/{QuickTransactionModal,TransactionHistory}.tsx | src/lib/{transactions,month}.ts, validation/rules.ts, src/app/actions/transactions.ts, installment managed lookup |
+| Categories | src/components/categories/{CategoriesPageContent,OfflineCategoryManager,CategoryManager,CategoryModals}.tsx | src/lib/categories.ts, validation/rules.ts, src/app/actions/categories.ts, offline/mutations.ts |
+| Budgets | src/components/budget/MonthlyBudget{Card,Modal}.tsx and src/components/dailyBudget/{DailyBudgetTracker,DailyBudgetModals,TodayProgress,useDailyBudget}.ts(x) | src/lib/{budget,dailyBudget}.ts, matching Supabase loaders and actions |
+| Trackers | src/components/{subscriptions,bills,installments} Tracker, Cards, HomeCard and use* hooks. Installments adds InstallmentDetailsModal, InstallmentPlanForm and InstallmentPaymentModal | src/lib/{subscriptions,bills,installments}.ts and corresponding src/lib/supabase and src/app/actions modules, syncApply, installment SQL |
+| Ledger | src/components/ledger/{LedgerProvider,LedgerNav,LedgerAddHost,OverviewView,PeopleView,PersonDetails,RecurringView,GroupDetails,DuesView,PaymentsView,ExpensesView,ExpenseDetails}.tsx and associated forms | src/lib/{ledger,ledgerRules}.ts, supabase/ledger.ts, offline/ledgerMutations.ts, server/ledgerSyncApply.ts |
+| Reports and delivery | src/components/reports/{OfflineReportContent,ReportFilters,ReportOverview,MonthlyComparison,CategoryBreakdown,AccountReport,ExportReportButton,ExportReportModal}.tsx | src/lib/reports.ts, supabase/reports.ts, reportExport/sources and model/build/format writers |
+| Offline and sync review | src/components/offline/{OfflineDataProvider,PendingChangesNotice,SyncReviewSheet}.tsx and src/components/ui/SectionRefreshIndicator.tsx | src/lib/offline/{db,bootstrap,mutations,ledgerMutations,snapshotOverlay,sync,queuePolicy,ledgerQueue,warmRoutes,privacy,signOutCoordinator}.ts |
+| Appearance, PWA and utilities | src/components/theme/{ThemeProvider,AppearanceMenu,AccentPicker}.tsx, src/components/pwa/{ServiceWorkerRegistration,AppLaunchScreen}.tsx, src/components/perf/PerfOverlay.tsx | src/app/globals.css, DESIGN.md, public/sw.js, manifest.ts, theme and accent initialization, motion preference and perf spans |
+
+Paths abbreviated with braces refer to individual files. [Source file index](20_SOURCE_FILE_REFERENCE_INDEX.md) enumerates the actual paths. The component count uses tracked TSX files under src/components because some modules export several primitives and others are headless providers.

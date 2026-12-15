@@ -9,6 +9,7 @@ import { OfflineDataProvider } from "@/components/offline/OfflineDataProvider";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { AppLaunchScreen } from "@/components/pwa/AppLaunchScreen";
 import { PendingChangesNotice } from "@/components/offline/PendingChangesNotice";
+import { Toaster } from "@/components/ui/Toaster";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <OfflineDataProvider>{children}</OfflineDataProvider>
           <ServiceWorkerRegistration />
           <PendingChangesNotice />
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>

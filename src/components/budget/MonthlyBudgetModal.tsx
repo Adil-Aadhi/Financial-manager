@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { AlertCircle, Trash2 } from "lucide-react";
 import { deleteMonthlyBudgetAction, saveMonthlyBudgetAction } from "@/app/actions/budget";
 import { markOfflineDataStale } from "@/lib/offline/bootstrap";
@@ -13,6 +12,7 @@ import { validateBudgetAmount } from "@/lib/budget";
 import { formatMoney } from "@/lib/format";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { toastSaved } from "@/lib/toast";
 
 function currencySymbol(code: string) {
   try {
@@ -46,7 +46,6 @@ export function MonthlyBudgetModal({
   /** Existing limit when editing; null when setting for the first time. */
   currentAmount: number | null;
 }) {
-  const router = useRouter();
   const isOnline = useOnlineStatus();
   const isEditing = currentAmount !== null;
   const [amount, setAmount] = useState(isEditing ? String(currentAmount) : "");
@@ -82,9 +81,9 @@ export function MonthlyBudgetModal({
         return;
       }
       onClose();
+      toastSaved("Budget saved", result.queued);
       if (result.queued) return; // Saved on this device; Home reads it from IndexedDB.
       markOfflineDataStale(["monthly-budget", "dashboard"]);
-      router.refresh();
     });
   };
 
@@ -102,9 +101,9 @@ export function MonthlyBudgetModal({
         return;
       }
       onClose();
+      toastSaved("Budget removed", result.queued);
       if (result.queued) return;
       markOfflineDataStale(["monthly-budget", "dashboard"]);
-      router.refresh();
     });
   };
 

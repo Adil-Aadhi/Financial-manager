@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Calendar, Clock3, RotateCcw, Trash2 } from "lucide-react";
 import { restoreAccountAction } from "@/app/actions/accounts";
 import { markOfflineDataStale } from "@/lib/offline/bootstrap";
@@ -13,6 +12,7 @@ import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { toastSaved } from "@/lib/toast";
 
 export interface TrashedAccountListItem {
   id: string;
@@ -31,7 +31,6 @@ export function AccountTrashList({
   fallbackCurrency: SupportedCurrency;
   timeZone: string;
 }) {
-  const router = useRouter();
   const isOnline = useOnlineStatus();
   const [error, setError] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -60,9 +59,9 @@ export function AccountTrashList({
       }
 
       setRestoringId(null);
+      toastSaved("Account restored", result.queued);
       if (result.queued) return; // Restored on this device; it syncs later.
       markOfflineDataStale(["accounts", "dashboard"]);
-      router.refresh();
     });
   };
 

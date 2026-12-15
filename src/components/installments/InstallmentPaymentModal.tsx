@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Banknote, Building2, Link2, NotebookPen, Plus, Search, Undo2 } from "lucide-react";
 import { deleteInstallmentPaymentAction, saveInstallmentPaymentAction } from "@/app/actions/installments";
 import { CategoryTile } from "@/components/categories/CategoryIcon";
@@ -76,7 +75,6 @@ export function InstallmentPaymentModal({
   target: PaymentTarget;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const online = useOnlineStatus();
   const existing = target.payment;
   // Trashed and archived accounts can't take new payments.
@@ -204,7 +202,7 @@ export function InstallmentPaymentModal({
       if (!result.success) return setError(result.error ?? "Unable to save this payment.");
       if (method === "account" && input.accountId) rememberInstallmentAccount(ownerId, input.accountId);
       onClose();
-      completeInstallmentMutation(result, router);
+      completeInstallmentMutation(result, existing ? "Payment updated" : "Payment recorded");
     });
   };
 
@@ -217,7 +215,7 @@ export function InstallmentPaymentModal({
       });
       if (!result.success) return setError(result.error ?? "Unable to undo this payment.");
       onClose();
-      completeInstallmentMutation(result, router);
+      completeInstallmentMutation(result, "Payment undone");
     });
 
   const title =

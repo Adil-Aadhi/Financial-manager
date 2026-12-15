@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { statusLabel, type LedgerChange, type ObligationBalance } from "@/lib/ledger";
 import { markOfflineDataStale } from "@/lib/offline/bootstrap";
 import { mutateLedger } from "@/lib/offline/ledgerMutations";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
+import { toastSaved } from "@/lib/toast";
 
 export function ledgerMoney(cents: number, currency: string, compact = false) {
   const amount = cents / 100;
@@ -128,7 +128,6 @@ export function FilterChips<T extends string>({
  * live queries on their own; a change that went through the server also refreshes the local copy.
  */
 export function useLedgerSave() {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -140,9 +139,10 @@ export function useLedgerSave() {
         setError(result.error ?? "Unable to save this change.");
         return;
       }
+      const op = changes[0]?.op;
+      toastSaved(op === "DELETE" ? "Deleted" : op === "UPDATE" ? "Changes saved" : "Saved", result.queued);
       if (!result.queued) {
         markOfflineDataStale(["ledger"]);
-        router.refresh();
       }
       onSuccess?.();
     });

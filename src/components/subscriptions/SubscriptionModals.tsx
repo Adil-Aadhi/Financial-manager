@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Check, Pause, Play, RotateCcw, Trash2 } from "lucide-react";
 import {
   createSubscriptionAction,
@@ -47,13 +46,16 @@ import {
 } from "@/lib/subscriptions";
 import { SubscriptionStatusBadge } from "./SubscriptionCard";
 import { SubscriptionIconTile } from "./SubscriptionIcon";
+import { toastSaved } from "@/lib/toast";
 
 const CURRENCIES: SupportedCurrency[] = ["INR", "USD", "AED"];
 
-function completeMutation(result: { queued: boolean }, router: ReturnType<typeof useRouter>) {
+const SUBSCRIPTION_ACTION_DONE: Record<SubscriptionLifecycle | "pay" | "undo" | "delete", string> = { active: "Subscription resumed", paused: "Subscription paused", cancelled: "Subscription cancelled", pay: "Marked as paid", undo: "Payment undone", delete: "Subscription deleted" };
+
+function completeMutation(result: { queued: boolean }, message: string) {
+  toastSaved(message, result.queued);
   if (!result.queued) {
     markOfflineDataStale(["subscriptions"]);
-    router.refresh();
   }
 }
 
@@ -70,7 +72,6 @@ export function SubscriptionFormModal({
   today: string;
   subscription?: SubscriptionRecord | null;
 }) {
-  const router = useRouter();
   const isOnline = useOnlineStatus();
   const [name, setName] = useState(subscription?.name ?? "");
   const [icon, setIcon] = useState<SubscriptionIconName>(
@@ -127,7 +128,7 @@ export function SubscriptionFormModal({
         return;
       }
       onClose();
-      completeMutation(result, router);
+      completeMutation(result, subscription ? "Subscription updated" : "Subscription added");
     });
   };
 
@@ -198,7 +199,6 @@ export function SubscriptionDetailsModal({
   currency: SupportedCurrency;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const [mode, setMode] = useState<"details" | "edit" | "delete">("details");
   const [error, setError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<SubscriptionLifecycle | "pay" | "undo" | "delete" | null>(null);
@@ -222,7 +222,7 @@ export function SubscriptionDetailsModal({
         setError(result.error ?? "Unable to update this subscription.");
         return;
       }
-      completeMutation(result, router);
+      completeMutation(result, SUBSCRIPTION_ACTION_DONE[action]);
       done?.();
     });
   };

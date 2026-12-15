@@ -562,7 +562,8 @@ function DeleteLimitModal({
             local: (ownerId) => deleteDailyLimitLocally(ownerId, limit.effective_date),
             remote: () => deleteDailyLimitAction(limit.effective_date),
           },
-          (outcome) => (outcome.success ? onClose() : setError(outcome.error ?? "Unable to remove this limit."))
+          (outcome) => (outcome.success ? onClose() : setError(outcome.error ?? "Unable to remove this limit.")),
+          "Daily limit removed"
         )
       }
     >

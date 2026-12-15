@@ -27,6 +27,7 @@ import {
   updateCategoryLocally,
 } from "@/lib/offline/mutations";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { toastSaved } from "@/lib/toast";
 
 interface CategoryFormModalProps {
   category?: CategoryRecord;
@@ -95,6 +96,7 @@ export function CategoryFormModal({
       }
 
       if (!result.queued) markOfflineDataStale(["categories"]);
+      toastSaved(isEditing ? "Category updated" : "Category added", result.queued);
       if (!isEditing) {
         setName("");
         setType("income");
@@ -233,6 +235,7 @@ export function DeleteCategoryModal({
         return;
       }
       if (!result.queued) markOfflineDataStale(["categories"]);
+      toastSaved("Category deleted", result.queued);
       onClose();
     });
   };

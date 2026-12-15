@@ -12,6 +12,7 @@ import { DEFAULT_NEW_ACCOUNT_GROUP, type AccountGroup } from "@/lib/accounts";
 import { createAccountAction } from "@/app/actions/accounts";
 import { markOfflineDataStale } from "@/lib/offline/bootstrap";
 import { createAccountLocally, runMutation } from "@/lib/offline/mutations";
+import { toastSaved } from "@/lib/toast";
 
 export interface AddAccountModalProps {
   isOpen: boolean;
@@ -30,7 +31,6 @@ export function AddAccountModal({
   const [includeInSummary, setIncludeInSummary] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const handleReset = () => {
@@ -40,7 +40,6 @@ export function AddAccountModal({
     setIncludeInSummary(true);
     setError(null);
     setNameError(null);
-    setSuccessMessage(null);
   };
 
   const handleModalClose = () => {
@@ -52,7 +51,6 @@ export function AddAccountModal({
     e.preventDefault();
     setError(null);
     setNameError(null);
-    setSuccessMessage(null);
 
     const trimmed = name.trim();
     if (!trimmed) {
@@ -82,17 +80,11 @@ export function AddAccountModal({
         setError(res.error || "Failed to create account. Please try again.");
       } else {
         if (!res.queued) markOfflineDataStale(["accounts", "dashboard"]);
-        setSuccessMessage(
-          res.queued
-            ? `Account "${trimmed}" saved on this device. It will sync later.`
-            : `Account "${trimmed}" created successfully.`
-        );
+        toastSaved(`Account "${trimmed}" created`, res.queued);
         if (onSuccess && created) {
           onSuccess(created);
         }
-        setTimeout(() => {
-          handleModalClose();
-        }, 1000);
+        handleModalClose();
       }
     });
   };
@@ -109,12 +101,6 @@ export function AddAccountModal({
         {error && (
           <Alert variant="error" onClose={() => setError(null)}>
             {error}
-          </Alert>
-        )}
-
-        {successMessage && (
-          <Alert variant="success" onClose={() => setSuccessMessage(null)}>
-            {successMessage}
           </Alert>
         )}
 

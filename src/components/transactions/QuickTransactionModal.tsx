@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState, useTransition } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   AlertCircle,
   ArrowDownLeft,
@@ -38,13 +38,13 @@ import {
   type TransactionRecord,
   type TransactionType,
 } from "@/lib/transactions";
+import { toastSaved } from "@/lib/toast";
 
 export interface QuickTransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedAccount?: { id?: string; name: string } | null;
   transaction?: TransactionRecord | null;
-  onSaved?: (message: string) => void;
   /** Edit mode only: shows a delete button next to Save. */
   onDelete?: () => void;
   lockAccount?: boolean;
@@ -98,11 +98,9 @@ export function QuickTransactionModal({
   onClose,
   selectedAccount,
   transaction,
-  onSaved,
   onDelete,
   lockAccount,
 }: QuickTransactionModalProps) {
-  const router = useRouter();
   const pathname = usePathname();
   const localDefaults = useMemo(() => getLocalDateAndTime(), []);
 
@@ -258,12 +256,10 @@ export function QuickTransactionModal({
         return;
       }
 
-      const saved = isEditing ? "Transaction updated" : "Transaction added";
-      onSaved?.(result.queued ? `${saved} on this device. It will sync later.` : `${saved}.`);
+      toastSaved(isEditing ? "Transaction updated" : "Transaction added", result.queued);
       onClose();
       if (result.queued) return; // IndexedDB already shows it; there is no server change to fetch.
       markOfflineDataStale(["transactions", "accounts", "dashboard", "installments"]);
-      router.refresh();
     });
   };
 
