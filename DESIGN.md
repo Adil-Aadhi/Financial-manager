@@ -197,6 +197,7 @@ Use these; don't re-style raw elements.
 | `PasswordStrength` | `password`: four-segment meter for new-password fields |
 | `Checkbox` | `label`, `description` |
 | `Alert` | `variant: error \| success \| warning \| info`, `title`, `onClose` |
+| `Toaster` | Mounted once in the root layout (sonner, glass-strong card, top-centre, safe-area aware). After a save, edit or delete succeeds, call `toastSaved(message, queued)` from `src/lib/toast.ts`. Errors stay inline in the form as an `Alert`. |
 | `OtpInput` | `value`, `onChange`, `length`, `hasError`. Split into 3+3 cells, supports paste |
 | `AuroraBackground` | Render once per full-page layout |
 | `ThemeToggle` | Light / Dark / System segmented control |

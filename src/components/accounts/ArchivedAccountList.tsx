@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Archive, ArchiveRestore, ChevronRight } from "lucide-react";
 import { changeAccountArchived } from "@/components/accounts/archiveAccount";
@@ -16,6 +15,7 @@ import { offlineDb } from "@/lib/offline/db";
 import { useOfflineRefresh } from "@/lib/offline/useOfflineRefresh";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
+import { toastSaved } from "@/lib/toast";
 
 export interface ArchivedAccountItem {
   id: string;
@@ -38,7 +38,6 @@ export function ArchivedAccountList({
   fallbackCurrency: SupportedCurrency;
   timeZone: string;
 }) {
-  const router = useRouter();
   const isOnline = useOnlineStatus();
   const [error, setError] = useState<string | null>(null);
   const [workingId, setWorkingId] = useState<string | null>(null);
@@ -93,7 +92,7 @@ export function ArchivedAccountList({
         setError(result.error || "Unable to unarchive this account.");
         return;
       }
-      if (!result.queued) router.refresh();
+      toastSaved("Account unarchived", result.queued);
     });
   };
 

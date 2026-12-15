@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
+import { toastSaved } from "@/lib/toast";
 
 export function EditAccountModal({
   account,
@@ -61,6 +62,7 @@ export function EditAccountModal({
         setError(result.error || "Unable to archive this account.");
         return;
       }
+      toastSaved("Account archived", result.queued);
       onClose();
     });
   };
@@ -107,6 +109,7 @@ export function EditAccountModal({
       }
 
       if (!result.queued) markOfflineDataStale(["accounts", "dashboard"]);
+      toastSaved("Account updated", result.queued);
       onSaved?.(accountGroup);
       onClose();
     });
@@ -239,6 +242,7 @@ export function DeleteAccountModal({
       }
 
       if (!result.queued) markOfflineDataStale(["accounts", "dashboard"]);
+      toastSaved("Account moved to Trash", result.queued);
       onClose();
     });
   };

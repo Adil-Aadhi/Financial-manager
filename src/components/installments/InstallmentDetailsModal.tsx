@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { AlertTriangle, Banknote, Building2, Check, FastForward, NotebookPen, Pause, Pencil, Play, Trash2, XCircle } from "lucide-react";
 import {
   deleteInstallmentPlanAction,
@@ -50,7 +49,6 @@ export function InstallmentDetailsModal({
   currency: SupportedCurrency;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const [mode, setMode] = useState<"details" | "edit" | "delete">("details");
   const [target, setTarget] = useState<PaymentTarget | null>(() => {
     const payment = initialPaymentId ? data.payments.find((item) => item.id === initialPaymentId && item.installment_plan_id === plan.id) : undefined;
@@ -93,12 +91,13 @@ export function InstallmentDetailsModal({
     );
   }
 
+  const INSTALLMENT_ACTION_DONE: Record<InstallmentLifecycle | "delete", string> = { active: "Plan resumed", paused: "Plan paused", completed: "Plan completed", cancelled: "Plan cancelled", delete: "Plan deleted" };
   const mutate = (action: InstallmentLifecycle | "delete", local: (owner: string) => Promise<void>, remote: () => Promise<{ success: boolean; error?: string }>, after?: () => void) => {
     setPendingAction(action);
     startTransition(async () => {
       const result = await runMutation({ local, remote });
       if (!result.success) return setError(result.error ?? "Unable to update this plan.");
-      completeInstallmentMutation(result, router);
+      completeInstallmentMutation(result, INSTALLMENT_ACTION_DONE[action]);
       after?.();
     });
   };

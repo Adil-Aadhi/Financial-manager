@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { AlertCircle, CalendarClock, Trash2 } from "lucide-react";
 import {
   addDailyExpenseAction,
@@ -40,6 +39,7 @@ import {
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
 import { currencySymbol, sanitizeAmount } from "./format";
+import { toastSaved } from "@/lib/toast";
 
 function newId() {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -52,18 +52,18 @@ function newId() {
 
 /** Runs a daily-budget change on the right path and refreshes after a server write. */
 export function useDailyBudgetMutation() {
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const run = (
     mutation: Parameters<typeof runMutation>[0],
-    onDone: (outcome: MutationOutcome) => void
+    onDone: (outcome: MutationOutcome) => void,
+    doneMessage: string
   ) => {
     startTransition(async () => {
       const outcome = await runMutation(mutation);
       onDone(outcome);
+      if (outcome.success) toastSaved(doneMessage, outcome.queued);
       if (!outcome.success || outcome.queued) return; // queued: the page reads IndexedDB
       markOfflineDataStale(["daily-budget", "dashboard"]);
-      router.refresh();
     });
   };
   return { run, isPending };
@@ -207,7 +207,8 @@ export function ExpenseModal({
             local: (ownerId) => addDailyExpenseLocally(ownerId, { ...input, id: entryId }),
             remote: () => addDailyExpenseAction({ ...input, id: entryId }),
           },
-      (outcome) => (outcome.success ? onClose() : setError(outcome.error ?? "Unable to save this expense."))
+      (outcome) => (outcome.success ? onClose() : setError(outcome.error ?? "Unable to save this expense.")),
+      expense ? "Expense updated" : "Expense added"
     );
   };
 
@@ -222,7 +223,8 @@ export function ExpenseModal({
         if (outcome.success) return onClose();
         setError(outcome.error ?? "Unable to delete this expense.");
         setConfirmingDelete(false);
-      }
+      },
+      "Expense deleted"
     );
   };
 
@@ -375,7 +377,8 @@ export function LimitModal({
         local: (ownerId) => setDailyLimitLocally(ownerId, input),
         remote: () => setDailyLimitAction(input),
       },
-      (outcome) => (outcome.success ? onClose() : setError(outcome.error ?? "Unable to save your daily limit."))
+      (outcome) => (outcome.success ? onClose() : setError(outcome.error ?? "Unable to save your daily limit.")),
+      "Daily limit saved"
     );
   };
 

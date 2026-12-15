@@ -12,6 +12,7 @@ import { SupportedCurrency, Profile } from "@/lib/supabase/profile";
 import { updateProfile } from "@/app/actions/profile";
 import { markOfflineDataStale } from "@/lib/offline/bootstrap";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { toastSaved } from "@/lib/toast";
 
 interface ProfileSettingsFormProps {
   initialProfile: Profile;
@@ -35,13 +36,11 @@ export function ProfileSettingsForm({ initialProfile, userEmail }: ProfileSettin
   );
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ fullName?: string }>({});
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
-    setSuccessMessage(null);
     setFieldErrors({});
 
     if (!isOnline) {
@@ -60,7 +59,7 @@ export function ProfileSettingsForm({ initialProfile, userEmail }: ProfileSettin
         setErrorMessage(res.error || "Failed to update profile.");
       } else {
         markOfflineDataStale();
-        setSuccessMessage("Saved.");
+        toastSaved("Profile saved");
         router.refresh();
       }
     });
@@ -71,11 +70,6 @@ export function ProfileSettingsForm({ initialProfile, userEmail }: ProfileSettin
       {errorMessage && (
         <Alert variant="error" onClose={() => setErrorMessage(null)}>
           {errorMessage}
-        </Alert>
-      )}
-      {successMessage && (
-        <Alert variant="success" onClose={() => setSuccessMessage(null)}>
-          {successMessage}
         </Alert>
       )}
       {!isOnline && (

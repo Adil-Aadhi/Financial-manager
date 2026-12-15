@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarDays, Lock, Pencil, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { deleteTransactionAction } from "@/app/actions/transactions";
@@ -26,6 +25,7 @@ import {
   type TransactionRecord,
   type TransactionType,
 } from "@/lib/transactions";
+import { toastSaved } from "@/lib/toast";
 
 type TransactionFilter = "all" | TransactionType;
 const SWIPE_ACTION_WIDTH = 84;
@@ -106,7 +106,6 @@ export function TransactionHistory({
   const [editingTransaction, setEditingTransaction] = useState<TransactionRecord | null>(null);
   const [deletingTransaction, setDeletingTransaction] = useState<TransactionRecord | null>(null);
   const [viewingManaged, setViewingManaged] = useState<{ transaction: TransactionRecord; info: ManagedTransactionInfo } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(TRANSACTION_PAGE_SIZE);
 
   const visibleTransactions = useMemo(() => {
@@ -192,11 +191,6 @@ export function TransactionHistory({
     <>
       <div className="relative space-y-4">
         <SectionRefreshIndicator scope="transactions" className="absolute -top-5 right-0" />
-        {message && (
-          <Alert variant="success" onClose={() => setMessage(null)}>
-            {message}
-          </Alert>
-        )}
 
         {/* Search + filters */}
         <div className="space-y-3">
@@ -444,7 +438,6 @@ export function TransactionHistory({
           isOpen
           transaction={editingTransaction}
           onClose={() => setEditingTransaction(null)}
-          onSaved={setMessage}
           onDelete={() => {
             setDeletingTransaction(editingTransaction);
             setEditingTransaction(null);
@@ -467,9 +460,7 @@ export function TransactionHistory({
           transaction={deletingTransaction}
           currency={currency}
           onClose={() => setDeletingTransaction(null)}
-          onDeleted={(queued) =>
-            setMessage(queued ? "Transaction deleted on this device. It will sync later." : "Transaction deleted.")
-          }
+          onDeleted={(queued) => toastSaved("Transaction deleted", queued)}
         />
       )}
     </>
@@ -650,7 +641,6 @@ function DeleteTransactionModal({
   onClose: () => void;
   onDeleted: (queued: boolean) => void;
 }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -669,7 +659,6 @@ function DeleteTransactionModal({
       onDeleted(result.queued);
       if (result.queued) return;
       markOfflineDataStale(["transactions", "accounts", "dashboard", "installments"]);
-      router.refresh();
     });
   };
 

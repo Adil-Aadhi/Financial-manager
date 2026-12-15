@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Check, Pause, Play, Trash2 } from "lucide-react";
 import {
   createBillAction, createBillPaymentAction, deleteBillAction, deleteBillPaymentAction,
@@ -28,12 +27,13 @@ import {
 } from "@/lib/bills";
 import { BillIconTile } from "./BillIcon";
 import { BillStatusBadge } from "./BillCard";
+import { toastSaved } from "@/lib/toast";
 
 const CURRENCIES: SupportedCurrency[] = ["INR", "USD", "AED"];
-function complete(result: { queued: boolean }, router: ReturnType<typeof useRouter>) { if (!result.queued) { markOfflineDataStale(["bills"]); router.refresh(); } }
+const BILL_ACTION_DONE: Record<BillLifecycle | "delete", string> = { active: "Bill resumed", paused: "Bill paused", cancelled: "Bill cancelled", delete: "Bill deleted" };
+function complete(result: { queued: boolean }, message: string) { toastSaved(message, result.queued); if (!result.queued) { markOfflineDataStale(["bills"]); } }
 
 export function BillFormModal({ isOpen, onClose, currency, today, bill }: { isOpen: boolean; onClose: () => void; currency: SupportedCurrency; today: string; bill?: BillRecord | null }) {
-  const router = useRouter();
   const online = useOnlineStatus();
   const [name, setName] = useState(bill?.name ?? "");
   const [category, setCategory] = useState<BillCategory>(bill?.category ?? "internet");
@@ -67,7 +67,7 @@ export function BillFormModal({ isOpen, onClose, currency, today, bill }: { isOp
     startTransition(async () => {
       const result = await runMutation({ local: (ownerId) => bill ? updateBillLocally(ownerId, full) : createBillLocally(ownerId, full), remote: () => bill ? updateBillAction(full) : createBillAction(full) });
       if (!result.success) return setError(result.error ?? "Unable to save this bill.");
-      onClose(); complete(result, router);
+      onClose(); complete(result, bill ? "Bill updated" : "Bill added");
     });
   };
 
@@ -90,7 +90,6 @@ export function BillFormModal({ isOpen, onClose, currency, today, bill }: { isOp
 }
 
 function BillPaymentModal({ bill, payment, today, onClose }: { bill: BillRecord; payment?: BillPaymentRecord | null; today: string; onClose: () => void }) {
-  const router = useRouter();
   const [dueDate, setDueDate] = useState(payment?.due_date ?? bill.next_due_date);
   const [actual, setActual] = useState(String(payment?.actual_amount ?? bill.expected_amount ?? ""));
   const [paymentDate, setPaymentDate] = useState(payment?.payment_date ?? today);
@@ -106,7 +105,7 @@ function BillPaymentModal({ bill, payment, today, onClose }: { bill: BillRecord;
     startTransition(async () => {
       const result = await runMutation({ local: (ownerId) => payment ? updateBillPaymentLocally(ownerId, input) : createBillPaymentLocally(ownerId, input), remote: () => payment ? updateBillPaymentAction(input) : createBillPaymentAction(input) });
       if (!result.success) return setError(result.error ?? "Unable to save this payment.");
-      onClose(); complete(result, router);
+      onClose(); complete(result, payment ? "Payment updated" : "Bill marked as paid");
     });
   };
   const remove = () => {
@@ -115,14 +114,13 @@ function BillPaymentModal({ bill, payment, today, onClose }: { bill: BillRecord;
     startTransition(async () => {
       const result = await runMutation({ local: (ownerId) => deleteBillPaymentLocally(ownerId, payment.id), remote: () => deleteBillPaymentAction(payment.id, bill.id) });
       if (!result.success) return setError(result.error ?? "Unable to remove this payment.");
-      onClose(); complete(result, router);
+      onClose(); complete(result, "Payment removed");
     });
   };
   return <Modal isOpen onClose={onClose} title={payment ? "Edit payment" : "Mark bill as paid"} description="This records status only and never creates a transaction." size="sm"><form onSubmit={save} className="space-y-4">{error && <Alert variant="error">{error}</Alert>}<Input label="Billing-cycle due date" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={Boolean(payment)} /><Input label="Actual amount paid" type="number" inputMode="decimal" min="0.01" step="0.01" value={actual} onChange={(event) => setActual(event.target.value)} required /><Input label="Payment date" type="date" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} required /><div className={payment ? "grid grid-cols-2 gap-2" : ""}>{payment && <Button type="button" variant="danger" size="lg" onClick={remove} isLoading={pending && pendingAction === "remove"} disabled={pending}>Undo payment</Button>}<Button type="submit" size="lg" className="w-full" isLoading={pending && pendingAction === "save"} disabled={pending}>{payment ? "Save payment" : "Confirm paid"}</Button></div></form></Modal>;
 }
 
 export function BillDetailsModal({ bill, payments, today, currency, onClose }: { bill: BillRecord; payments: BillPaymentRecord[]; today: string; currency: SupportedCurrency; onClose: () => void }) {
-  const router = useRouter();
   const [mode, setMode] = useState<"details" | "edit" | "pay" | "delete">("details");
   const [editingPayment, setEditingPayment] = useState<BillPaymentRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +129,7 @@ export function BillDetailsModal({ bill, payments, today, currency, onClose }: {
   const history = payments.filter((item) => item.bill_id === bill.id).sort((a, b) => b.due_date.localeCompare(a.due_date));
   if (mode === "edit") return <BillFormModal key={`${bill.id}:${bill.updated_at}`} isOpen onClose={() => setMode("details")} currency={currency} today={today} bill={bill} />;
   if (mode === "pay" || editingPayment) return <BillPaymentModal bill={bill} payment={editingPayment} today={today} onClose={() => { setMode("details"); setEditingPayment(null); }} />;
-  const mutate = (action: BillLifecycle | "delete", local: (ownerId: string) => Promise<void>, remote: () => Promise<{ success: boolean; error?: string }>, done?: () => void) => { setPendingAction(action); startTransition(async () => { const result = await runMutation({ local, remote }); if (!result.success) return setError(result.error ?? "Unable to update this bill."); complete(result, router); done?.(); }); };
+  const mutate = (action: BillLifecycle | "delete", local: (ownerId: string) => Promise<void>, remote: () => Promise<{ success: boolean; error?: string }>, done?: () => void) => { setPendingAction(action); startTransition(async () => { const result = await runMutation({ local, remote }); if (!result.success) return setError(result.error ?? "Unable to update this bill."); complete(result, BILL_ACTION_DONE[action]); done?.(); }); };
   const lifecycle = (value: BillLifecycle) => mutate(value, (ownerId) => setBillLifecycleLocally(ownerId, bill.id, value), () => setBillLifecycleAction(bill.id, value));
   if (mode === "delete") return <Modal isOpen onClose={() => setMode("details")} title="Delete bill?" description="Its reminder and payment history will be removed. Financial data is untouched." size="sm"><div className="grid grid-cols-2 gap-2"><Button variant="secondary" size="lg" onClick={() => setMode("details")} disabled={pending}>Cancel</Button><Button variant="danger" size="lg" isLoading={pending && pendingAction === "delete"} disabled={pending} onClick={() => mutate("delete", (ownerId) => deleteBillLocally(ownerId, bill.id), () => deleteBillAction(bill.id), onClose)}>Delete</Button></div></Modal>;
   const status = billStatus(bill, today);

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { createInstallmentPlanAction, updateInstallmentPlanAction } from "@/app/actions/installments";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -35,14 +34,15 @@ import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
 import { money } from "./InstallmentCard";
 import { InstallmentIconTile } from "./InstallmentIcon";
+import { toastSaved } from "@/lib/toast";
 
 const CURRENCIES: SupportedCurrency[] = ["INR", "USD", "AED"];
 const DEFAULT_PROVIDER: Record<InstallmentPlanType, string> = { product_emi: "Bank EMI", bnpl: "Amazon Pay Later", custom: "" };
 
-export function completeInstallmentMutation(result: { queued: boolean }, router: ReturnType<typeof useRouter>) {
+export function completeInstallmentMutation(result: { queued: boolean }, message: string) {
+  toastSaved(message, result.queued);
   if (!result.queued) {
     markOfflineDataStale(["installments", "transactions", "accounts", "dashboard"]);
-    router.refresh();
   }
 }
 
@@ -59,7 +59,6 @@ export function InstallmentPlanFormModal({
   today: string;
   plan?: InstallmentPlanRecord | null;
 }) {
-  const router = useRouter();
   const online = useOnlineStatus();
   const [name, setName] = useState(plan?.name ?? "");
   const [description, setDescription] = useState(plan?.description ?? "");
@@ -168,7 +167,7 @@ export function InstallmentPlanFormModal({
       });
       if (!result.success) return setError(result.error ?? "Unable to save this plan.");
       onClose();
-      completeInstallmentMutation(result, router);
+      completeInstallmentMutation(result, plan ? "Plan updated" : "Plan added");
     });
   };
 
