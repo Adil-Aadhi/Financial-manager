@@ -72,7 +72,7 @@ function useLockRecordRaw(ownerId: string) {
 }
 
 export function SecuritySettingsCard() {
-  const { id: ownerId, email } = useAuthenticatedApp();
+  const { id: ownerId } = useAuthenticatedApp();
   const raw = useLockRecordRaw(ownerId);
   // `raw` changes whenever the record does; parsing reads the same key again.
   const lock = raw === null ? ({ status: "none" } as const) : readLockRecord(ownerId);
@@ -91,7 +91,7 @@ export function SecuritySettingsCard() {
     setFaceBusy(true);
     setFaceError(null);
     try {
-      const credentialId = await registerPlatformCredential(email, record?.webauthn?.credentialId);
+      const credentialId = await registerPlatformCredential(record?.webauthn?.credentialId);
       if (!setLockCredential(ownerId, credentialId)) return;
       toastSaved("Face ID turned on");
       setFlow(null);

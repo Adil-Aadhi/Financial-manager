@@ -21,6 +21,13 @@ function fromBase64Url(value: string) {
 
 const random = (bytes: number) => crypto.getRandomValues(new Uint8Array(bytes));
 
+/** Shown in the iOS passkey sheet. Neutral on purpose: the sheet appears on the lock screen. */
+export const CREDENTIAL_NAME = "AccountTracker App Lock";
+/** Prefer this device's authenticator. Browsers that don't know `hints` ignore it (WebIDL). */
+const HINTS = ["client-device"];
+/** `hints` (WebAuthn Level 3) is newer than this TypeScript DOM lib. */
+type WithHints<T> = T & { hints: string[] };
+
 /** authenticatorData flags byte: bit 2 (0x04) is "user verified". */
 export function isUserVerified(authenticatorData: ArrayBuffer) {
   const bytes = new Uint8Array(authenticatorData);
@@ -37,27 +44,27 @@ export async function isPlatformAuthAvailable() {
 }
 
 /** Must be called from a tap. Returns the credential id to store, or throws a user-facing error. */
-export async function registerPlatformCredential(email: string, existingId?: string) {
+export async function registerPlatformCredential(existingId?: string) {
   let credential: Credential | null;
   try {
-    credential = await navigator.credentials.create({
-      publicKey: {
-        rp: { id: location.hostname, name: "AccountTracker" },
-        user: { id: random(16), name: email || "AccountTracker", displayName: "AccountTracker App Lock" },
-        challenge: random(32),
-        pubKeyCredParams: [
-          { type: "public-key", alg: -7 },
-          { type: "public-key", alg: -257 },
-        ],
-        authenticatorSelection: {
-          authenticatorAttachment: "platform",
-          userVerification: "required",
-          residentKey: "discouraged",
-        },
-        excludeCredentials: existingId ? [{ type: "public-key", id: fromBase64Url(existingId) }] : [],
-        timeout: 60_000,
+    const publicKey: WithHints<PublicKeyCredentialCreationOptions> = {
+      rp: { id: location.hostname, name: "AccountTracker" },
+      user: { id: random(16), name: CREDENTIAL_NAME, displayName: CREDENTIAL_NAME },
+      challenge: random(32),
+      pubKeyCredParams: [
+        { type: "public-key", alg: -7 },
+        { type: "public-key", alg: -257 },
+      ],
+      authenticatorSelection: {
+        authenticatorAttachment: "platform",
+        userVerification: "required",
+        residentKey: "discouraged",
       },
-    });
+      excludeCredentials: existingId ? [{ type: "public-key", id: fromBase64Url(existingId) }] : [],
+      hints: HINTS,
+      timeout: 60_000,
+    };
+    credential = await navigator.credentials.create({ publicKey });
   } catch (error) {
     if (error instanceof DOMException && error.name === "NotAllowedError") {
       throw new Error("Face ID setup was cancelled.");
@@ -76,15 +83,15 @@ export type DeviceUnlockResult = "ok" | "cancelled" | "failed";
 /** Must be called from a tap. "ok" only for the stored credential with user verification. */
 export async function assertPlatformCredential(credentialId: string): Promise<DeviceUnlockResult> {
   try {
-    const credential = await navigator.credentials.get({
-      publicKey: {
-        challenge: random(32),
-        rpId: location.hostname,
-        allowCredentials: [{ type: "public-key", id: fromBase64Url(credentialId), transports: ["internal"] }],
-        userVerification: "required",
-        timeout: 60_000,
-      },
-    });
+    const publicKey: WithHints<PublicKeyCredentialRequestOptions> = {
+      challenge: random(32),
+      rpId: location.hostname,
+      allowCredentials: [{ type: "public-key", id: fromBase64Url(credentialId), transports: ["internal"] }],
+      userVerification: "required",
+      hints: HINTS,
+      timeout: 60_000,
+    };
+    const credential = await navigator.credentials.get({ publicKey });
     if (!(credential instanceof PublicKeyCredential)) return "failed";
     const response = credential.response as AuthenticatorAssertionResponse;
     const sameCredential = toBase64Url(credential.rawId) === credentialId;
