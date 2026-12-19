@@ -10,6 +10,10 @@ export interface OtpInputProps {
   disabled?: boolean;
   hasError?: boolean;
   autoFocus?: boolean;
+  /** Hide the digits (MPIN entry). Also turns off one-time-code autofill. */
+  mask?: boolean;
+  /** Accessible name prefix for each cell, e.g. "MPIN digit". */
+  label?: string;
 }
 
 export function OtpInput({
@@ -19,6 +23,8 @@ export function OtpInput({
   disabled = false,
   hasError = false,
   autoFocus = true,
+  mask = false,
+  label = "Digit",
 }: OtpInputProps) {
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const digits = Array.from({ length }, (_, i) => value[i] || "");
@@ -86,12 +92,12 @@ export function OtpInput({
             ref={(el) => {
               inputRefs.current[idx] = el;
             }}
-            type="text"
+            type={mask ? "password" : "text"}
             inputMode="numeric"
             pattern="[0-9]*"
             maxLength={1}
-            autoComplete={idx === 0 ? "one-time-code" : "off"}
-            aria-label={`Digit ${idx + 1} of ${length}`}
+            autoComplete={idx === 0 && !mask ? "one-time-code" : "off"}
+            aria-label={`${label} ${idx + 1} of ${length}`}
             value={digit}
             disabled={disabled}
             onChange={(e) => handleChange(e, idx)}

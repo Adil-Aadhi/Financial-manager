@@ -5,6 +5,8 @@ import { themeInitScript } from "@/components/theme/theme-script";
 import { accentInitScript } from "@/components/theme/accent";
 import { timeZoneCookieScript } from "@/lib/month";
 import { launchSeenScript } from "@/components/pwa/launchSeen";
+import { appLockPrepaintScript } from "@/lib/appLock/prepaint";
+import { AppLockPrepaintRelease } from "@/components/appLock/AppLockPrepaintRelease";
 import { OfflineDataProvider } from "@/components/offline/OfflineDataProvider";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { AppLaunchScreen } from "@/components/pwa/AppLaunchScreen";
@@ -64,7 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${manrope.variable} h-full antialiased`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript + ";" + accentInitScript + ";" + timeZoneCookieScript + ";" + launchSeenScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + ";" + accentInitScript + ";" + timeZoneCookieScript + ";" + launchSeenScript + ";" + appLockPrepaintScript }} />
       </head>
       <body className="min-h-full flex flex-col">
         <AppLaunchScreen />
@@ -73,6 +75,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <ServiceWorkerRegistration />
           <PendingChangesNotice />
           <Toaster />
+          <AppLockPrepaintRelease />
         </ThemeProvider>
       </body>
     </html>

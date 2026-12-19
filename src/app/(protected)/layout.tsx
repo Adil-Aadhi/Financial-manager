@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AuthenticatedAppProvider } from "@/components/auth/AuthenticatedAppProvider";
+import { AppLockGate } from "@/components/appLock/AppLockGate";
 import { AppShell } from "@/components/layout/AppShell";
 import { getAuthenticatedUserProfile } from "@/lib/supabase/profile";
 
@@ -29,6 +30,7 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
       >
         {children}
       </AppShell>
+      <AppLockGate />
     </AuthenticatedAppProvider>
   );
 }
