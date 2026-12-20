@@ -36,6 +36,9 @@ export const metadata: Metadata = {
   description: "Track spending, budgets and savings goals with clarity.",
   manifest: "/manifest.webmanifest",
   applicationName: "AccountTracker",
+  // Next 16 writes appleWebApp.capable only as mobile-web-app-capable; iOS uses the startup images
+  // below only when the Apple-prefixed tag is also present.
+  other: { "apple-mobile-web-app-capable": "yes" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
