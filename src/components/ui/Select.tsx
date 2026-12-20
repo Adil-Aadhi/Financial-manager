@@ -36,7 +36,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
             className={cn(
-              "block h-12 w-full appearance-none rounded-xl border bg-glass-input px-4 pr-10 text-sm text-fg transition-all duration-200",
+              "block h-12 w-full appearance-none rounded-xl border bg-glass-input px-4 pr-10 text-base text-fg sm:text-sm transition-all duration-200",
               "focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60",
               error
                 ? "border-danger/60 focus:border-danger focus:ring-danger/15"
