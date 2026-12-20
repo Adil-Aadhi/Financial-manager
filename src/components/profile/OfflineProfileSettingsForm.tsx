@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentType } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ProfileSettingsForm } from "@/components/profile/ProfileSettingsForm";
 import { offlineDb } from "@/lib/offline/db";
@@ -9,14 +10,17 @@ import type { Profile, SupportedCurrency } from "@/lib/supabase/profile";
 
 const SUPPORTED_CURRENCIES = new Set<SupportedCurrency>(["INR", "USD", "AED"]);
 
+/** Loads the offline-first profile and hands it to a Settings form (name form by default, or the currency form). */
 export function OfflineProfileSettingsForm({
   ownerId,
   serverProfile,
   userEmail,
+  Form = ProfileSettingsForm,
 }: {
   ownerId: string;
   serverProfile: Profile;
   userEmail: string;
+  Form?: ComponentType<{ initialProfile: Profile; userEmail: string }>;
 }) {
   const serverVersion = `${serverProfile.full_name}:${serverProfile.default_currency}:${serverProfile.updated_at ?? ""}`;
 
@@ -44,7 +48,7 @@ export function OfflineProfileSettingsForm({
   const profileKey = `${profile.id}:${profile.full_name}:${profile.default_currency}:${profile.updated_at ?? ""}`;
 
   return (
-    <ProfileSettingsForm
+    <Form
       key={profileKey}
       initialProfile={profile}
       userEmail={userEmail}

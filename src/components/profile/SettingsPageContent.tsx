@@ -1,29 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import { LockKeyhole, Palette, ShieldCheck, UserRound } from "lucide-react";
+import { Globe, Layers, LockKeyhole, Palette, ShieldCheck, UserRound } from "lucide-react";
 import { useAuthenticatedApp } from "@/components/auth/AuthenticatedAppProvider";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ChangePasswordCard } from "@/components/profile/ChangePasswordCard";
+import { CurrencySettingsForm } from "@/components/profile/CurrencySettingsForm";
 import { OfflineProfileSettingsForm } from "@/components/profile/OfflineProfileSettingsForm";
 import { SecuritySettingsCard } from "@/components/profile/SecuritySettingsCard";
+import { MultiWorkspacePreview } from "@/components/settings/MultiWorkspacePreview";
 import { SettingsNavigation, settingsPanelId, type SettingsCategory } from "@/components/settings/SettingsNavigation";
 import { SettingsSessionFooter } from "@/components/settings/SettingsSessionFooter";
 import { AccentPicker } from "@/components/theme/AccentPicker";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Card } from "@/components/ui/Card";
 
-type CategoryId = "profile" | "appearance" | "security" | "app-lock";
+type CategoryId = "profile" | "regional" | "workspaces" | "appearance" | "security" | "app-lock";
 
 const CATEGORIES: readonly SettingsCategory<CategoryId>[] = [
-  { id: "profile", label: "Profile", description: "Name, email and currency", Icon: UserRound },
+  { id: "profile", label: "Profile", description: "Name and email", Icon: UserRound },
+  { id: "regional", label: "Regional Settings", description: "Manage your currency preferences.", Icon: Globe },
   { id: "appearance", label: "Appearance", description: "Theme and colour", Icon: Palette },
   { id: "security", label: "Security", description: "Password", Icon: ShieldCheck },
   { id: "app-lock", label: "App Lock", description: "MPIN and Face ID", Icon: LockKeyhole },
+  {
+    id: "workspaces",
+    label: "Multi-Workspace",
+    description: "Manage your financial regions.",
+    Icon: Layers,
+    badge: "Soon",
+  },
 ];
 
 const HEADINGS: Record<CategoryId, string> = {
-  profile: "Your name, sign-in email and default currency.",
+  profile: "Your name and sign-in email.",
+  regional: "Manage your currency preferences.",
+  workspaces: "Manage your financial regions.",
   appearance: "How the app looks on this device.",
   security: "Keep your account secure.",
   "app-lock": "Lock the app on this device with an MPIN or Face ID.",
@@ -41,6 +53,17 @@ export function SettingsPageContent() {
         <OfflineProfileSettingsForm ownerId={ownerId} serverProfile={profile} userEmail={email} />
       </Card>
     ),
+    regional: (
+      <Card>
+        <OfflineProfileSettingsForm
+          ownerId={ownerId}
+          serverProfile={profile}
+          userEmail={email}
+          Form={CurrencySettingsForm}
+        />
+      </Card>
+    ),
+    workspaces: <MultiWorkspacePreview />,
     appearance: (
       <Card>
         <div className="space-y-5">

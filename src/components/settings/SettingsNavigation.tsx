@@ -9,6 +9,8 @@ export interface SettingsCategory<Id extends string = string> {
   label: string;
   description: string;
   Icon: LucideIcon;
+  /** Small status label shown beside the name in the sidebar, e.g. "Soon". */
+  badge?: string;
 }
 
 export const settingsPanelId = (id: string) => `settings-panel-${id}`;
@@ -52,7 +54,7 @@ export function SettingsNavigation<Id extends string>({
       aria-orientation={orientation}
       className={vertical ? "flex flex-col gap-1" : "no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto"}
     >
-      {categories.map(({ id, label, description, Icon }, index) => {
+      {categories.map(({ id, label, description, Icon, badge }, index) => {
         const selected = id === active;
         return (
           <button
@@ -77,7 +79,14 @@ export function SettingsNavigation<Id extends string>({
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             {vertical ? (
               <span className="min-w-0">
-                <span className="block text-sm font-medium">{label}</span>
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  {label}
+                  {badge && (
+                    <span className="rounded-full bg-accent/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent">
+                      {badge}
+                    </span>
+                  )}
+                </span>
                 <span className={cn("block truncate text-xs", selected ? "text-accent/80" : "text-fg-subtle")}>
                   {description}
                 </span>

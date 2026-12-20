@@ -4,17 +4,18 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { SupportedCurrency } from "@/lib/supabase/profile";
 
+/** Each Settings form sends only its own field; an omitted field is left untouched. */
 export interface UpdateProfileInput {
-  fullName: string;
-  defaultCurrency: SupportedCurrency;
+  fullName?: string;
+  defaultCurrency?: SupportedCurrency;
 }
 
 export interface UpdateProfileResponse {
   success: boolean;
   error?: string;
   data?: {
-    fullName: string;
-    defaultCurrency: SupportedCurrency;
+    fullName?: string;
+    defaultCurrency?: SupportedCurrency;
   };
 }
 
@@ -38,16 +39,20 @@ export async function updateProfile(
 
   // 2. Validate inputs
   const fullName = input.fullName?.trim();
-  const defaultCurrency = input.defaultCurrency?.toUpperCase() as SupportedCurrency;
+  const defaultCurrency = input.defaultCurrency?.toUpperCase() as SupportedCurrency | undefined;
 
-  if (!fullName) {
+  if (input.fullName === undefined && input.defaultCurrency === undefined) {
+    return { success: false, error: "Nothing to update." };
+  }
+
+  if (input.fullName !== undefined && !fullName) {
     return {
       success: false,
       error: "Full name cannot be empty.",
     };
   }
 
-  if (fullName.length > 100) {
+  if (fullName && fullName.length > 100) {
     return {
       success: false,
       error: "Full name must be 100 characters or fewer.",
@@ -55,7 +60,7 @@ export async function updateProfile(
   }
 
   const allowedCurrencies: SupportedCurrency[] = ["INR", "USD", "AED"];
-  if (!allowedCurrencies.includes(defaultCurrency)) {
+  if (defaultCurrency !== undefined && !allowedCurrencies.includes(defaultCurrency)) {
     return {
       success: false,
       error: "Invalid currency. Please select USD, INR, or AED.",
@@ -66,8 +71,8 @@ export async function updateProfile(
   const { data: updatedProfile, error: dbError } = await supabase
     .from("profiles")
     .update({
-      full_name: fullName,
-      default_currency: defaultCurrency,
+      ...(fullName ? { full_name: fullName } : {}),
+      ...(defaultCurrency ? { default_currency: defaultCurrency } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", user.id)
@@ -90,12 +95,14 @@ export async function updateProfile(
   }
 
   // 4. Synchronize user_metadata full_name on Supabase Auth
-  const { error: metadataError } = await supabase.auth.updateUser({
-    data: { full_name: fullName },
-  });
+  if (fullName) {
+    const { error: metadataError } = await supabase.auth.updateUser({
+      data: { full_name: fullName },
+    });
 
-  if (metadataError) {
-    console.warn("Could not sync user_metadata full_name:", metadataError.message);
+    if (metadataError) {
+      console.warn("Could not sync user_metadata full_name:", metadataError.message);
+    }
   }
 
   // 5. Revalidate protected routes
