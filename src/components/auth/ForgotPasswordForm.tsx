@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { updateRecoveredPassword, verifyRecoveryCode } from "@/lib/auth/passwordRecovery";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { PasswordStrength } from "@/components/ui/PasswordStrength";
@@ -51,6 +52,8 @@ export function ForgotPasswordForm() {
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  // The session verifyOtp issued for this code; only that session may set the new password.
+  const [recoverySessionId, setRecoverySessionId] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(60);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -130,23 +133,12 @@ export function ForgotPasswordForm() {
 
     setIsVerifying(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({
-        email: email.trim(),
-        token: otp,
-        type: "recovery",
-      });
-
-      if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes("expired")) {
-          setErrorMessage("Code expired. Request a new one.");
-        } else if (msg.includes("invalid") || msg.includes("token")) {
-          setErrorMessage("Invalid code.");
-        } else {
-          setErrorMessage(error.message);
-        }
+      const result = await verifyRecoveryCode(supabase.auth, email, otp);
+      if (!result.ok) {
+        setErrorMessage(result.message);
         return;
       }
+      setRecoverySessionId(result.sessionId);
       setStep("new-password");
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : "Verification failed. Please try again.");
@@ -181,9 +173,9 @@ export function ForgotPasswordForm() {
 
     setIsUpdating(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        setErrorMessage(error.message);
+      const result = await updateRecoveredPassword(supabase.auth, recoverySessionId ?? "", newPassword);
+      if (!result.ok) {
+        setErrorMessage(result.message);
         return;
       }
       setStep("success");
@@ -209,19 +201,19 @@ export function ForgotPasswordForm() {
         </span>
         <h2 className="text-[26px] font-semibold tracking-tight text-fg">Password updated</h2>
         <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-fg-muted">
-          Sign in with your new password.
+          You&apos;re signed in with your new password.
         </p>
         <Button
           type="button"
           size="lg"
           className="mt-8 w-full"
           onClick={() => {
-            router.push("/login");
+            router.replace("/home");
             router.refresh();
           }}
           rightIcon={<ArrowRight className="h-4 w-4" />}
         >
-          Sign in
+          Continue
         </Button>
       </div>
     );
