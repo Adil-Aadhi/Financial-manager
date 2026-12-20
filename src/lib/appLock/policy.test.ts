@@ -1,39 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyFailure,
   applySuccess,
-  attemptDelayMs,
   attemptsLeft,
   countAttempt,
   isRecoveryRequired,
   isSessionValid,
-  remainingDelayMs,
   type AttemptState,
 } from "./policy";
 
-function fail(state: AttemptState, now: number) {
-  return applyFailure(countAttempt(state), now);
-}
-
 describe("App Lock attempt policy", () => {
-  it("allows five free attempts, then escalating delays", () => {
+  it("allows failures 1 to 9 with no wait", () => {
     let state: AttemptState = { failedAttempts: 0, lockedUntil: null };
-    for (let i = 1; i <= 4; i += 1) {
-      state = fail(state, 1_000);
-      expect(remainingDelayMs(state, 1_000)).toBe(0);
+    for (let i = 1; i <= 9; i += 1) {
+      state = countAttempt(state);
+      expect(state.lockedUntil).toBeNull();
+      expect(isRecoveryRequired(state)).toBe(false);
+      expect(attemptsLeft(state)).toBe(10 - i);
     }
-    state = fail(state, 1_000); // 5th failure
-    expect(remainingDelayMs(state, 1_000)).toBe(30_000);
-    expect(remainingDelayMs(state, 31_000)).toBe(0);
-    expect([5, 6, 7, 8, 9].map(attemptDelayMs)).toEqual([30_000, 60_000, 120_000, 300_000, 600_000]);
-    expect(attemptsLeft(state)).toBe(5);
   });
 
-  it("requires recovery after ten failures and never delays instead", () => {
+  it("clears a delay left in a record saved by the old policy", () => {
+    expect(countAttempt({ failedAttempts: 5, lockedUntil: 99_999 }).lockedUntil).toBeNull();
+  });
+
+  it("requires recovery on the tenth failure", () => {
     let state: AttemptState = { failedAttempts: 0, lockedUntil: null };
-    for (let i = 1; i <= 9; i += 1) state = fail(state, 0);
+    for (let i = 1; i <= 9; i += 1) state = countAttempt(state);
     expect(isRecoveryRequired(state)).toBe(false);
-    state = fail(state, 0);
+    state = countAttempt(state);
     expect(state.failedAttempts).toBe(10);
     expect(isRecoveryRequired(state)).toBe(true);
     expect(state.lockedUntil).toBeNull();

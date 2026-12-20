@@ -1,15 +1,14 @@
-/** Pure App Lock rules: attempt limits, delays and the background timeout. No storage, no DOM. */
+/** Pure App Lock rules: attempt limit and the background timeout. No storage, no DOM. */
 
 export const PIN_LENGTH = 6;
 export const BACKGROUND_LOCK_MS = 30_000;
 export const HEARTBEAT_MS = 10_000;
+/** Failures 1–9 may retry at once; failure 10 requires email recovery. There are no waits. */
 export const MAX_FAILED_ATTEMPTS = 10;
-const FREE_ATTEMPTS = 5;
-/** Wait after failure 5, 6, 7, 8 and 9. Failure 10 requires recovery instead. */
-const DELAYS_MS = [30_000, 60_000, 120_000, 300_000, 600_000];
 
 export interface AttemptState {
   failedAttempts: number;
+  /** No longer used (delays were removed); always written as null, kept so stored records still parse. */
   lockedUntil: number | null;
 }
 
@@ -20,18 +19,8 @@ export interface UnlockSession {
   hiddenAt: number | null;
 }
 
-export function attemptDelayMs(failedAttempts: number) {
-  if (failedAttempts < FREE_ATTEMPTS || failedAttempts >= MAX_FAILED_ATTEMPTS) return 0;
-  return DELAYS_MS[failedAttempts - FREE_ATTEMPTS];
-}
-
 export function isRecoveryRequired(state: AttemptState) {
   return state.failedAttempts >= MAX_FAILED_ATTEMPTS;
-}
-
-/** Milliseconds until another MPIN attempt is allowed; 0 when one is allowed now. */
-export function remainingDelayMs(state: AttemptState, now: number) {
-  return state.lockedUntil !== null && state.lockedUntil > now ? state.lockedUntil - now : 0;
 }
 
 export function attemptsLeft(state: AttemptState) {
@@ -40,13 +29,7 @@ export function attemptsLeft(state: AttemptState) {
 
 /** Counted before the hash is checked, so closing the app mid-check still uses an attempt. */
 export function countAttempt<T extends AttemptState>(state: T): T {
-  return { ...state, failedAttempts: state.failedAttempts + 1 };
-}
-
-/** After a counted attempt turned out wrong: start any delay its count earns. */
-export function applyFailure<T extends AttemptState>(state: T, now: number): T {
-  const delay = attemptDelayMs(state.failedAttempts);
-  return { ...state, lockedUntil: delay ? now + delay : null };
+  return { ...state, failedAttempts: state.failedAttempts + 1, lockedUntil: null };
 }
 
 export function applySuccess<T extends AttemptState>(state: T): T {

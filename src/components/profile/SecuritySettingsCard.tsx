@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { OtpInput } from "@/components/ui/OtpInput";
 import { hashPin } from "@/lib/appLock/pin";
-import { applySuccess, attemptsLeft, isRecoveryRequired, PIN_LENGTH, remainingDelayMs } from "@/lib/appLock/policy";
+import { applySuccess, attemptsLeft, isRecoveryRequired, PIN_LENGTH } from "@/lib/appLock/policy";
 import {
   APP_LOCK_CHANGED_EVENT,
   LOCK_RECORD_PREFIX,
@@ -269,10 +269,6 @@ function PinFlowModal({
         const result = await attemptPin(ownerId, value);
         setPin("");
         if (result.status === "recovery") return setError(RECOVERY_REQUIRED_MESSAGE);
-        if (result.status === "delayed") {
-          const seconds = Math.ceil(remainingDelayMs(result.record, Date.now()) / 1000);
-          return setError(`Too many attempts. Try again in ${seconds} seconds.`);
-        }
         if (result.status === "wrong") {
           const left = attemptsLeft(result.record);
           return setError(`Incorrect MPIN. ${left} attempt${left === 1 ? "" : "s"} left.`);

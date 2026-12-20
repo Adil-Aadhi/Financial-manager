@@ -11,6 +11,7 @@ import {
   readUnlockSession,
   recordDeviceUnlock,
   removeLockRecord,
+  resetLockAfterRecovery,
   setLockCredential,
   writeLockRecord,
   writeUnlockSession,
@@ -79,19 +80,19 @@ describe("App Lock storage", () => {
     expect(readUnlockSession(store)).toBeNull();
   });
 
-  it("enforces delays and the ten-attempt recovery requirement across attempts", async () => {
+  it("allows nine immediate retries and requires recovery on the tenth failure", async () => {
     const store = await enabled("owner-a");
-    for (let i = 1; i <= 4; i += 1) expect((await attemptPin("owner-a", "000000", 0, store)).status).toBe("wrong");
-    const fifth = await attemptPin("owner-a", "000000", 0, store);
-    expect(fifth.status).toBe("wrong");
-    // Even the right MPIN is refused during the delay, and the refusal doesn't count.
-    expect((await attemptPin("owner-a", "246810", Date.now(), store)).status).toBe("delayed");
-
+    for (let i = 1; i <= 9; i += 1) {
+      const result = await attemptPin("owner-a", "000000", 0, store);
+      expect(result.status).toBe("wrong");
+      if (result.status === "wrong") expect(result.record.failedAttempts).toBe(i);
+    }
     const rec = readLockRecord("owner-a", store);
     if (rec.status !== "ok") throw new Error("expected record");
-    expect(rec.record.failedAttempts).toBe(5);
-    writeLockRecord({ ...rec.record, failedAttempts: 9, lockedUntil: null }, store);
+    expect(rec.record.failedAttempts).toBe(9); // persisted in localStorage
+    expect(rec.record.lockedUntil).toBeNull();
     expect((await attemptPin("owner-a", "000000", 0, store)).status).toBe("recovery");
+    // Neither the right MPIN nor Face ID gets past recovery.
     expect((await attemptPin("owner-a", "246810", 0, store)).status).toBe("recovery");
     expect(recordDeviceUnlock("owner-a", store)).toBe(false);
   });
@@ -115,5 +116,40 @@ describe("App Lock storage", () => {
     const off = readLockRecord("owner-a", store);
     expect(off.status === "ok" && off.record.webauthn).toBeNull();
     expect(setLockCredential("owner-b", "cred-2", store)).toBe(false);
+  });
+
+  it("resets a recovery-required lock with a fresh hash, cleared attempts and no Face ID", async () => {
+    const store = await enabled("owner-a", "111111");
+    await enabled("owner-b", "222222", store);
+    store.setItem("ft-theme", "dark"); // unrelated data on the device
+    setLockCredential("owner-a", "old-cred", store);
+    const before = readLockRecord("owner-a", store);
+    if (before.status !== "ok") throw new Error("expected record");
+    writeLockRecord({ ...before.record, failedAttempts: 10, lockedUntil: null }, store);
+    const ownerBBefore = store.getItem(LOCK_RECORD_PREFIX + "owner-b");
+
+    expect(resetLockAfterRecovery("owner-a", await hashPin("654321", 1_000), 500, store)).toBe(true);
+    const after = readLockRecord("owner-a", store);
+    if (after.status !== "ok") throw new Error("expected record");
+    expect(after.record.failedAttempts).toBe(0);
+    expect(after.record.lockedUntil).toBeNull();
+    expect(after.record.webauthn).toBeNull();
+    expect(after.record.credentialEpoch).toBe(before.record.credentialEpoch + 1);
+    expect(after.record.pin.salt).not.toBe(before.record.pin.salt);
+    expect(after.record.createdAt).toBe(before.record.createdAt);
+    expect((await attemptPin("owner-a", "111111", 600, store)).status).toBe("wrong");
+    expect((await attemptPin("owner-a", "654321", 600, store)).status).toBe("ok");
+
+    expect(store.getItem(LOCK_RECORD_PREFIX + "owner-b")).toBe(ownerBBefore);
+    expect(store.getItem("ft-theme")).toBe("dark");
+  });
+
+  it("replaces a damaged record but never recreates a lock that was turned off", async () => {
+    const store = memory();
+    store.setItem(LOCK_RECORD_PREFIX + "owner-a", "{damaged");
+    expect(resetLockAfterRecovery("owner-a", await hashPin("654321", 1_000), 1, store)).toBe(true);
+    expect(readLockRecord("owner-a", store).status).toBe("ok");
+    expect(resetLockAfterRecovery("owner-c", await hashPin("654321", 1_000), 1, store)).toBe(false);
+    expect(readLockRecord("owner-c", store).status).toBe("none");
   });
 });

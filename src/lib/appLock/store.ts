@@ -12,14 +12,7 @@
  * screen, not encryption of local data.
  */
 import { verifyPin, type PinHash } from "@/lib/appLock/pin";
-import {
-  applyFailure,
-  applySuccess,
-  countAttempt,
-  isRecoveryRequired,
-  remainingDelayMs,
-  type UnlockSession,
-} from "@/lib/appLock/policy";
+import { applySuccess, countAttempt, isRecoveryRequired, type UnlockSession } from "@/lib/appLock/policy";
 
 export const LOCK_RECORD_PREFIX = "at:app-lock:";
 export const LOCK_OWNERS_KEY = "at:app-lock-owners";
@@ -201,7 +194,6 @@ export function clearUnlockSession(store = session()) {
 export type PinAttemptResult =
   | { status: "ok"; record: AppLockRecord }
   | { status: "wrong"; record: AppLockRecord }
-  | { status: "delayed"; record: AppLockRecord }
   | { status: "recovery" };
 
 /**
@@ -216,7 +208,6 @@ export async function attemptPin(
 ): Promise<PinAttemptResult> {
   const current = readLockRecord(ownerId, store);
   if (current.status !== "ok" || isRecoveryRequired(current.record)) return { status: "recovery" };
-  if (remainingDelayMs(current.record, now) > 0) return { status: "delayed", record: current.record };
 
   const counted = { ...countAttempt(current.record), updatedAt: now };
   writeLockRecord(counted, store);
@@ -230,9 +221,28 @@ export async function attemptPin(
     writeLockRecord(record, store);
     return { status: "ok", record };
   }
-  const record = { ...applyFailure(latest.record, Date.now()), updatedAt: Date.now() };
-  writeLockRecord(record, store);
-  return isRecoveryRequired(record) ? { status: "recovery" } : { status: "wrong", record };
+  // The failure was already saved when the attempt was counted.
+  return isRecoveryRequired(latest.record) ? { status: "recovery" } : { status: "wrong", record: latest.record };
+}
+
+/**
+ * After email recovery: a new MPIN hash, attempts cleared, and the Face ID reference
+ * dropped (epoch bumped) so Face ID needs re-enrolment. Only this owner's record is written, and
+ * only if a lock still exists (a damaged record is replaced). Returns false if the lock is gone.
+ */
+export function resetLockAfterRecovery(ownerId: string, pin: PinHash, now = Date.now(), store = local()) {
+  const current = readLockRecord(ownerId, store);
+  if (current.status === "none") return false;
+  const previous = current.status === "ok" ? current.record : null;
+  writeLockRecord(
+    {
+      ...newLockRecord(ownerId, pin, previous?.createdAt ?? now),
+      credentialEpoch: (previous?.credentialEpoch ?? 0) + 1,
+      updatedAt: now,
+    },
+    store
+  );
+  return true;
 }
 
 /** Save or remove the Face ID credential reference. The MPIN is unaffected. */

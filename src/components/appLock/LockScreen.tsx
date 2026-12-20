@@ -3,11 +3,11 @@
 import { useEffect, useState, useTransition } from "react";
 import { Fingerprint, LogOut } from "lucide-react";
 import { BrandMark } from "@/components/auth/BrandLogo";
-import { Alert } from "@/components/ui/Alert";
+import { AppLockRecovery } from "@/components/appLock/AppLockRecovery";
 import { AuroraBackground } from "@/components/ui/AuroraBackground";
 import { Button } from "@/components/ui/Button";
 import { OtpInput } from "@/components/ui/OtpInput";
-import { attemptsLeft, isRecoveryRequired, PIN_LENGTH, remainingDelayMs } from "@/lib/appLock/policy";
+import { attemptsLeft, isRecoveryRequired, PIN_LENGTH } from "@/lib/appLock/policy";
 import { attemptPin, readLockRecord, recordDeviceUnlock, type LockRecordResult } from "@/lib/appLock/store";
 import { assertPlatformCredential, isPlatformAuthAvailable } from "@/lib/appLock/webauthn";
 import { setActiveOwnerId } from "@/lib/offline/activeOwner";
@@ -16,14 +16,9 @@ import { coordinateSignOut } from "@/lib/offline/signOutCoordinator";
 import { createClient } from "@/lib/supabase/client";
 
 export const RECOVERY_REQUIRED_MESSAGE =
-  "Too many incorrect attempts. MPIN recovery through your registered email will be available soon.";
+  "Too many incorrect attempts. Recover your MPIN with a code sent to your registered email.";
 const DAMAGED_MESSAGE =
-  "App Lock data on this device can't be read. MPIN recovery through your registered email will be available soon.";
-
-function formatWait(ms: number) {
-  const seconds = Math.ceil(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
+  "App Lock data on this device can't be read. Recover your MPIN with a code sent to your registered email.";
 
 /** The privacy cover shown while the app is in the background, before it locks. */
 export function PrivacyCover() {
@@ -40,23 +35,15 @@ export function LockScreen({ ownerId, onUnlocked }: { ownerId: string; onUnlocke
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
   const [deviceUnlock, setDeviceUnlock] = useState(false);
   const [signingOut, startSignOut] = useTransition();
 
   const record = lock.status === "ok" ? lock.record : null;
   const recovery = !record || isRecoveryRequired(record);
-  const wait = record ? remainingDelayMs(record, now) : 0;
 
   useEffect(() => {
     void isPlatformAuthAvailable().then(setDeviceUnlock);
   }, []);
-
-  useEffect(() => {
-    if (wait <= 0) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [wait]);
 
   const submit = async (value: string) => {
     if (checking || value.length !== PIN_LENGTH) return;
@@ -65,7 +52,6 @@ export function LockScreen({ ownerId, onUnlocked }: { ownerId: string; onUnlocke
     const result = await attemptPin(ownerId, value);
     setChecking(false);
     setPin("");
-    setNow(Date.now());
     setLock(readLockRecord(ownerId));
     if (result.status === "ok") return onUnlocked();
     if (result.status === "wrong") {
@@ -111,9 +97,11 @@ export function LockScreen({ ownerId, onUnlocked }: { ownerId: string; onUnlocke
         </h1>
 
         {recovery ? (
-          <Alert variant="warning" className="mt-5 text-left">
-            {record ? RECOVERY_REQUIRED_MESSAGE : DAMAGED_MESSAGE}
-          </Alert>
+          <AppLockRecovery
+            ownerId={ownerId}
+            reason={record ? RECOVERY_REQUIRED_MESSAGE : DAMAGED_MESSAGE}
+            onRecovered={onUnlocked}
+          />
         ) : (
           <form
             className="mt-5 space-y-4"
@@ -131,15 +119,11 @@ export function LockScreen({ ownerId, onUnlocked }: { ownerId: string; onUnlocke
                 setError(null);
                 if (value.length === PIN_LENGTH) void submit(value);
               }}
-              disabled={checking || wait > 0}
+              disabled={checking}
               hasError={!!error}
             />
             <p className="min-h-5 text-sm text-fg-muted" role="status" aria-live="polite">
-              {checking
-                ? "Checking…"
-                : wait > 0
-                  ? `Too many attempts. Try again in ${formatWait(wait)}.`
-                  : error}
+              {checking ? "Checking…" : error}
             </p>
             {record?.webauthn && deviceUnlock && (
               <Button
