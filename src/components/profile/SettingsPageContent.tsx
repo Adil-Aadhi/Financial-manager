@@ -4,6 +4,7 @@ import { useAuthenticatedApp } from "@/components/auth/AuthenticatedAppProvider"
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { PageHeader } from "@/components/layout/AppShell";
 import { OfflineProfileSettingsForm } from "@/components/profile/OfflineProfileSettingsForm";
+import { SecuritySettingsCard } from "@/components/profile/SecuritySettingsCard";
 import { AccentPicker } from "@/components/theme/AccentPicker";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Card } from "@/components/ui/Card";
@@ -36,6 +37,8 @@ export function SettingsPageContent() {
             </div>
           </div>
         </Card>
+
+        <SecuritySettingsCard />
 
         <section className="glass glass-edge rounded-2xl p-2">
           <SignOutButton />

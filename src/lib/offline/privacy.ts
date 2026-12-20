@@ -2,6 +2,7 @@ import "client-only";
 
 import { offlineDb } from "@/lib/offline/db";
 import { ledgerTableList } from "@/lib/offline/ledgerTables";
+import { removeLockRecord } from "@/lib/appLock/store";
 
 const PRIVATE_CACHE_CLEAR_TIMEOUT_MS = 5_000;
 const PRIVATE_CACHE_NAME = "account-tracker-private-v1";
@@ -95,4 +96,6 @@ export async function removeLocalOwnerData(ownerId: string) {
       ]);
     }
   );
+  // Remove Data also removes this owner's App Lock (Keep Data never calls this function).
+  removeLockRecord(ownerId);
 }

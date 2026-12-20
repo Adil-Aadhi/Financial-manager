@@ -398,6 +398,13 @@ html[data-launch-seen="1"] .app-launch-screen {
   display: none;
 }
 
+/* App Lock: while locked (set before first paint) or covered for privacy, every body child except
+   the lock layer and launch splash is hidden. That includes portalled modals, toasts and banners;
+   hidden elements can't be focused or clicked. */
+html[data-app-lock] body > :not([data-app-lock-layer]):not(.app-launch-screen) {
+  visibility: hidden !important;
+}
+
 .app-launch-screen[data-phase="leaving"] {
   pointer-events: none;
   opacity: 0;
