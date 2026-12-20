@@ -72,7 +72,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
             className={cn(
-              "block h-12 w-full rounded-xl border bg-glass-input text-sm text-fg transition-all duration-200 placeholder:text-fg-subtle/80",
+              "block h-12 w-full rounded-xl border bg-glass-input text-base text-fg sm:text-sm transition-all duration-200 placeholder:text-fg-subtle/80",
               "focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60",
               leftIcon ? "pl-10" : "pl-4",
               rightElement ? "pr-11" : "pr-4",
