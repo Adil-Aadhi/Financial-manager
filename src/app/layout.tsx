@@ -10,6 +10,7 @@ import { AppLockPrepaintRelease } from "@/components/appLock/AppLockPrepaintRele
 import { OfflineDataProvider } from "@/components/offline/OfflineDataProvider";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { AppLaunchScreen } from "@/components/pwa/AppLaunchScreen";
+import startupDevices from "@/components/pwa/startupDevices.json";
 import { PendingChangesNotice } from "@/components/offline/PendingChangesNotice";
 import { Toaster } from "@/components/ui/Toaster";
 import "./globals.css";
@@ -39,6 +40,12 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "AccountTracker",
+    // Replaces iOS's blank white launch screen. iOS picks one by exact screen size, so it can't follow
+    // dark mode; the light image matches the light splash's first frame (scripts/generate-startup-images.mjs).
+    startupImage: startupDevices.map(({ width, height, ratio }) => ({
+      url: `/startup/launch-${width * ratio}x${height * ratio}.png`,
+      media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`,
+    })),
   },
   icons: {
     icon: [

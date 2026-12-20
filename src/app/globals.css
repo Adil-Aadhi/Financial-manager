@@ -19,11 +19,19 @@
   --accent-h: 163;
   --accent-c: 0.14;
 
-  /* Account Tracker launch surface. Fixed to the notebook-and-pen identity. */
+  /* Account Tracker launch surface. Fixed to the notebook-and-pen identity. Dark by default;
+     html[data-theme="light"] swaps in the light palette (see the app launch section). */
   --launch-canvas: #07080d;
   --launch-canvas-deep: #020307;
   --launch-fg: #fff8f3;
   --launch-muted: rgb(255 235 224 / 0.62);
+  --launch-halo: rgb(239 63 44 / 0.12);
+  --launch-track: rgb(255 255 255 / 0.1);
+  /* Light palette. The iOS startup images are drawn from these values: after changing them,
+     re-run scripts/generate-startup-images.mjs. */
+  --launch-light-canvas: #f6f7fb;
+  --launch-light-canvas-deep: #e8ecf4;
+  --launch-light-halo: rgb(239 63 44 / 0.07);
   --launch-brand-1: #ff8a3d;
   --launch-brand-2: #ef3f2c;
 }
@@ -385,12 +393,23 @@
     max(1.5rem, env(safe-area-inset-left));
   color: var(--launch-fg);
   background:
-    radial-gradient(circle at 50% 42%, rgb(239 63 44 / 0.12), transparent 34%),
+    radial-gradient(circle at 50% 42%, var(--launch-halo), transparent 34%),
     linear-gradient(160deg, var(--launch-canvas), var(--launch-canvas-deep));
   isolation: isolate;
   opacity: 1;
   visibility: visible;
   transition: opacity 420ms ease, visibility 420ms step-end;
+}
+
+/* Light splash, chosen from the theme the inline script resolved before first paint (System, Light or
+   Dark), so the first frame is already the right theme and needs no hydration. */
+html[data-theme="light"] .app-launch-screen {
+  --launch-canvas: var(--launch-light-canvas);
+  --launch-canvas-deep: var(--launch-light-canvas-deep);
+  --launch-halo: var(--launch-light-halo);
+  --launch-fg: #0b1220;
+  --launch-muted: rgb(11 18 32 / 0.55);
+  --launch-track: rgb(11 18 32 / 0.08);
 }
 
 /* Set by the inline script in layout.tsx before first paint when this launch already showed it. */
@@ -421,8 +440,13 @@ html[data-app-lock] body > :not([data-app-lock-layer]):not(.app-launch-screen) {
 }
 
 .app-launch-brand {
+  /* The mark's centre is the screen's centre, where the iOS startup image draws it. */
+  position: absolute;
+  top: calc(50% - 3.75rem);
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  width: min(100%, 22rem);
+  width: min(calc(100% - 3rem), 22rem);
   flex-direction: column;
   align-items: center;
   text-align: center;
@@ -487,7 +511,7 @@ html[data-app-lock] body > :not([data-app-lock-layer]):not(.app-launch-screen) {
   margin-top: 2.25rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.1);
+  background: var(--launch-track);
   animation: launch-copy-in 500ms 260ms ease-out both;
 }
 
@@ -499,6 +523,34 @@ html[data-app-lock] body > :not([data-app-lock-layer]):not(.app-launch-screen) {
   transform-origin: left center;
   animation: launch-progress 1.25s ease-in-out infinite;
   will-change: transform, opacity;
+}
+
+/* iOS Home Screen launch (set before first paint): iOS has just shown the light startup image, so the
+   splash starts from that frame. The mark is already in place, and in dark mode a copy of the light
+   background fades out on top of the dark one instead of cutting to it. */
+html[data-launch-handoff] .app-launch-mark {
+  animation: none;
+}
+
+.app-launch-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 42%, var(--launch-light-halo), transparent 34%),
+    linear-gradient(160deg, var(--launch-light-canvas), var(--launch-light-canvas-deep));
+}
+
+html[data-launch-handoff][data-theme="dark"] .app-launch-screen::after {
+  animation: launch-handoff 520ms 40ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes launch-handoff {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes launch-mark-in {
