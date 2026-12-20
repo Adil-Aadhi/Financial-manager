@@ -3,6 +3,7 @@
 import { useAuthenticatedApp } from "@/components/auth/AuthenticatedAppProvider";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { PageHeader } from "@/components/layout/AppShell";
+import { ChangePasswordCard } from "@/components/profile/ChangePasswordCard";
 import { OfflineProfileSettingsForm } from "@/components/profile/OfflineProfileSettingsForm";
 import { SecuritySettingsCard } from "@/components/profile/SecuritySettingsCard";
 import { AccentPicker } from "@/components/theme/AccentPicker";
@@ -37,6 +38,8 @@ export function SettingsPageContent() {
             </div>
           </div>
         </Card>
+
+        <ChangePasswordCard />
 
         <SecuritySettingsCard />
 
