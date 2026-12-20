@@ -107,7 +107,7 @@ export function SecuritySettingsCard() {
   };
 
   return (
-    <Card title="Security & Privacy">
+    <Card>
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">

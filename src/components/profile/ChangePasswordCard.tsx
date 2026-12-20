@@ -70,7 +70,7 @@ export function ChangePasswordCard() {
   };
 
   return (
-    <Card title="Account">
+    <Card>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-fg">Password</p>
