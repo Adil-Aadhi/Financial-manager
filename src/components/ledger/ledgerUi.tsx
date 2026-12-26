@@ -1,6 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Trash2, type LucideIcon } from "lucide-react";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { statusLabel, type LedgerChange, type ObligationBalance } from "@/lib/ledger";
@@ -149,6 +153,67 @@ export function useLedgerSave() {
   };
 
   return { save, pending, error, setError };
+}
+
+/** A delete button that asks first in its own sheet. The form behind it keeps what was typed. */
+export function ConfirmDelete({
+  what,
+  name,
+  detail,
+  note,
+  icon: Icon,
+  pending,
+  error,
+  disabled,
+  onConfirm,
+}: {
+  /** Lower case: "expense", "person". */
+  what: string;
+  name: string;
+  detail?: string;
+  /** What else goes with it. */
+  note?: string;
+  icon: LucideIcon;
+  pending: boolean;
+  error: string | null;
+  disabled?: boolean;
+  onConfirm: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const cancel = () => setConfirming(false);
+
+  return (
+    <>
+      <Button type="button" variant="ghost" size="sm" leftIcon={<Trash2 className="h-4 w-4" />} disabled={pending || disabled} onClick={() => setConfirming(true)}>
+        Delete {what}
+      </Button>
+      {confirming && (
+        <Modal isOpen onClose={cancel} title={`Delete ${what}?`} description="This can't be undone." size="sm">
+          <div className="space-y-4">
+            {error && <Alert variant="error">{error}</Alert>}
+            <div className="flex items-center gap-3 rounded-2xl border border-danger/25 bg-danger/8 p-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger/12 text-danger">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-fg">{name}</p>
+                {detail && <p className="mt-0.5 font-money text-base font-semibold text-danger">{detail}</p>}
+              </div>
+            </div>
+            {note && <p className="text-xs text-fg-muted">{note}</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="secondary" size="lg" onClick={cancel} disabled={pending}>
+                Cancel
+              </Button>
+              <Button type="button" variant="danger" size="lg" onClick={onConfirm} isLoading={pending}>
+                {pending ? "Deleting…" : "Delete"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
 }
 
 export function newId() {

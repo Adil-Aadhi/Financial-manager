@@ -41,6 +41,8 @@
   color-scheme: light;
 
   --canvas: #f3f5fa;
+
+  --canvas-pressed: #e6eaf2;
   --canvas-deep: #e8ecf4;
   --fg: #0b1220;
   --fg-muted: #3f4a5c;
@@ -86,6 +88,8 @@
   color-scheme: dark;
 
   --canvas: #060911;
+
+  --canvas-pressed: #141821;
   --canvas-deep: #03050a;
   --fg: #eef2f8;
   --fg-muted: #a9b2c2;
@@ -158,6 +162,7 @@
 /* Map raw tokens to Tailwind utilities: bg-canvas, text-fg, border-line ... */
 @theme inline {
   --color-canvas: var(--canvas);
+  --color-canvas-pressed: var(--canvas-pressed);
   --color-canvas-deep: var(--canvas-deep);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
@@ -271,7 +276,7 @@
   backdrop-filter: var(--glass-blur-strong);
 }
 
-/* Behind an open sheet or dialog: the page goes out of focus instead of under a solid layer.
+/* Behind an open sheet, dialog, More menu or Appearance menu: the page goes out of focus instead of under a solid layer.
    Modal sets --sheet-focus from 1 (default height) to 0 (minimized). It scales the radius, not the
    opacity: a half-transparent blur shows sharp text with a halo instead of a softer blur. */
 @utility sheet-backdrop {

@@ -58,6 +58,7 @@ primitives) rather than hard-coding one-off styles, then document the addition h
 | Purpose | Utility | Notes |
 |---|---|---|
 | Page background | `bg-canvas` | Behind the aurora |
+| Pressed row that covers a swipe action | `active:bg-canvas-pressed` | Solid, so the action behind it stays hidden |
 | Primary text | `text-fg` | Headings, values |
 | Secondary text | `text-fg-muted` | Body copy, labels |
 | Tertiary text | `text-fg-subtle` | Hints, placeholders, meta |
@@ -103,7 +104,7 @@ because the accent can be red or orange. Always render amounts with `font-money`
 | `glass-strong` | Primary focus surface: auth card, modals, sheets, the main dashboard card |
 | `glass-edge` | Add to either one for a light-catching gradient rim (uses `::before`) |
 | `glass-float` | Adds backdrop blur. Only for surfaces content moves behind: navbar, tab bar, sheets, popovers, toasts |
-| `sheet-backdrop` | The blurred page behind a `Modal`, with a light canvas tint. Used only by `Modal` |
+| `sheet-backdrop` | The blurred page behind a `Modal`, the More menu or the Appearance menu, with a light canvas tint |
 | `bg-brand` | Brand gradient fill: primary buttons, logo mark, progress bars |
 | `glass-track` | Recessed fill for segmented controls, pill inputs and chip tracks inside glass |
 | `cat-tile` / `cat-fill` | Category gradient tile / bar (see Category colours) |
@@ -128,7 +129,7 @@ Reduce Transparency also disables the blur filter.
 Rules:
 - **Only floating surfaces blur**, through `glass-float`. Never add it, or `backdrop-blur-*`, to in-flow cards,
   or the controls inside them. It slows iPhone scrolling down. The one full-screen blur is `sheet-backdrop`,
-  behind an open `Modal`, where the page doesn't scroll.
+  behind an open `Modal`, More menu or Appearance menu.
 - **Popovers, menus and sheets opened from a glass surface must be portalled to `<body>`**
   (`createPortal`, `position: fixed`). A parent with `backdrop-filter` becomes the child's backdrop root,
   so a menu rendered inside the navbar can't blur the page. See `AppearanceMenu` for the pattern.
@@ -183,11 +184,13 @@ Defined as Tailwind animations in `globals.css`:
 Rules:
 - **Page entrance is automatic.** `AppShell` puts `page-enter` on `<main>`, so don't add `animate-rise` to page
   sections. Mark skeletons `aria-busy="true"` to leave them out.
-- **Animate only `transform`, `scale`, `translate` and `opacity`.** Never animate width or height. The one
+- **Animate only `transform`, `scale`, `translate` and `opacity`.** Never animate width or height. The only
   exceptions are `animate-row-out`, which must close the gap it leaves, and resizing a `Modal` sheet.
 - Easing: `ease-smooth` for entrances and movement, `ease-sheet` for bottom sheets. Exits are faster than entrances.
 - Entrances fill `backwards`, not `both`, so finished animations leave no stacking context.
 - `Modal` plays its closing animation even when the parent unmounts it after a save. Nothing extra is needed.
+- Menus close on `pointerdown` outside, not on click. Use `usePopoverExit` (`animate-rise` in, `animate-fall` out)
+  and `swallowNextClick` from `src/components/ui/popoverExit.ts`.
 - No animation library, moving backgrounds, full-page slides or staggered lists.
 
 Keep durations between 150 and 300ms for interactions. Sheets (360ms), money counts, bars and the new-row

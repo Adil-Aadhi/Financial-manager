@@ -3,6 +3,7 @@
 import React, {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -43,6 +44,27 @@ interface DragState {
   onGrabber: boolean;
 }
 
+/** Sheets can stack, and stacked ones may close together in any order. The last one unlocks the page. */
+let scrollLocks = 0;
+let unlockedOverflow = "";
+
+function lockPageScroll() {
+  if (scrollLocks === 0) {
+    unlockedOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  scrollLocks += 1;
+  return () => {
+    scrollLocks -= 1;
+    if (scrollLocks === 0) document.body.style.overflow = unlockedOverflow;
+  };
+}
+
+function isTopSheet(root: HTMLElement | null) {
+  const sheets = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+  return sheets[sheets.length - 1] === root;
+}
+
 export function Modal({
   isOpen,
   onClose,
@@ -57,6 +79,7 @@ export function Modal({
     () => true,
     () => false
   );
+  const titleId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   /** The closing animation has already run, so removing the modal needs no other one. */
   const exitPlayedRef = useRef(false);
@@ -372,18 +395,15 @@ export function Modal({
     if (!isPresent) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && isTopSheet(rootRef.current)) {
         requestClose();
       }
     };
 
-    // Lock body scroll while modal is open
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
+    const unlockPageScroll = lockPageScroll();
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = originalOverflow;
+      unlockPageScroll();
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isPresent, requestClose]);
@@ -408,7 +428,7 @@ export function Modal({
       ref={rootRef}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       className={cn(
         "fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6",
         isClosing && "pointer-events-none"
@@ -488,7 +508,7 @@ export function Modal({
               className="min-w-0 flex-1"
             >
               <h2
-                id="modal-title"
+                id={titleId}
                 className="truncate text-base font-semibold tracking-tight text-fg sm:text-xl"
               >
                 {title}

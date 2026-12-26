@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Ellipsis, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { swallowNextClick, usePopoverExit } from "@/components/ui/popoverExit";
 import {
   MOBILE_LEFT_NAV_ITEMS,
   MOBILE_RIGHT_NAV_ITEMS,
@@ -21,6 +22,7 @@ export function BottomNav() {
   const { pathname, highlightedPath, setTappedPath } = useTappedPath();
   const { triggerAction, fabTooltip } = useFAB();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreExit = usePopoverExit(isMoreOpen);
   const [prevPathname, setPrevPathname] = useState(pathname);
 
   if (prevPathname !== pathname) {
@@ -121,7 +123,7 @@ export function BottomNav() {
             aria-haspopup="dialog"
             aria-label="More navigation options"
             className={cn(
-              "relative flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors",
+              "relative flex min-w-0 flex-1 cursor-pointer touch-manipulation flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors",
               isMoreActive ? "text-accent" : "text-fg-subtle active:text-fg"
             )}
           >
@@ -136,13 +138,20 @@ export function BottomNav() {
 
       {/* Popover More Menu portalled to body to prevent stacking context or blur issues */}
       {isMounted &&
-        isMoreOpen &&
+        moreExit.isPresent &&
         createPortal(
-          <div className="lg:hidden">
-            {/* Backdrop */}
+          <div className={cn("lg:hidden", moreExit.isClosing && "pointer-events-none")}>
+            {/* Backdrop. Closes on touch, not on the click that follows once the finger lifts. */}
             <div
-              className="fixed inset-0 z-50 animate-fade bg-canvas/70"
-              onClick={() => setIsMoreOpen(false)}
+              className={cn(
+                "sheet-backdrop fixed inset-0 z-50 touch-manipulation",
+                moreExit.isClosing ? "animate-fade-out" : "animate-fade"
+              )}
+              onPointerDown={() => {
+                swallowNextClick();
+                setIsMoreOpen(false);
+              }}
+              onAnimationEnd={moreExit.onAnimationEnd}
               aria-hidden="true"
             />
 
@@ -150,7 +159,11 @@ export function BottomNav() {
             <div
               role="dialog"
               aria-label="More options"
-              className="glass-strong glass-float glass-edge fixed bottom-[calc(4.75rem+max(0.75rem,env(safe-area-inset-bottom)))] right-3 z-50 w-56 max-w-[calc(100vw-1.5rem)] animate-rise rounded-2xl p-2 text-fg shadow-glass"
+              inert={moreExit.isClosing}
+              className={cn(
+                "glass-strong glass-float glass-edge fixed bottom-[calc(4.75rem+max(0.75rem,env(safe-area-inset-bottom)))] right-3 z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-2xl p-2 text-fg shadow-glass",
+                moreExit.isClosing ? "animate-fall" : "animate-rise"
+              )}
             >
               <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
                 More

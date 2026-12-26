@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { HandCoins, Pencil, Plus } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -9,7 +8,7 @@ import { ProgressFill } from "@/components/ui/ProgressFill";
 import { cn } from "@/lib/cn";
 import { dueDeleteBlock, formatLedgerDate, periodLabel, type LedgerObligationRecord } from "@/lib/ledger";
 import { useLedger } from "./LedgerProvider";
-import { StatusBadge, ledgerMoney, useLedgerSave } from "./ledgerUi";
+import { ConfirmDelete, StatusBadge, ledgerMoney, useLedgerSave } from "./ledgerUi";
 
 /** Where a due came from, in words: "Spotify Family · November 2026", "KSEB bill", "Manual". */
 export function useObligationSource() {
@@ -72,7 +71,6 @@ export function ObligationDetailsModal({ obligationId }: { obligationId: string 
   const { data, model, today, open, close } = useLedger();
   const sourceLabel = useObligationSource();
   const { save, pending, error, setError } = useLedgerSave();
-  const [confirming, setConfirming] = useState(false);
   const obligation = data.obligations.find((item) => item.id === obligationId);
   const balance = obligation ? model.balances.get(obligation.id) : null;
 
@@ -145,20 +143,16 @@ export function ObligationDetailsModal({ obligationId }: { obligationId: string 
           <div>
             {deleteBlock ? (
               <p className="text-[11px] text-fg-subtle">{deleteBlock}</p>
-            ) : confirming ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-danger/25 bg-danger/8 px-3 py-2.5">
-                <p className="mr-auto text-xs text-fg">Delete this due? This can&apos;t be undone.</p>
-                <Button size="sm" variant="danger" isLoading={pending} onClick={() => save([{ entity: "ledger_obligation", op: "DELETE", id: obligation.id, payload: {} }], close)}>
-                  Delete
-                </Button>
-                <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>
-                  Keep
-                </Button>
-              </div>
             ) : (
-              <Button size="sm" variant="ghost" leftIcon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirming(true)}>
-                Delete due
-              </Button>
+              <ConfirmDelete
+                what="due"
+                name={`${person?.name ?? "Unknown"} · ${obligation.title}`}
+                detail={ledgerMoney(balance.amountCents, obligation.currency)}
+                icon={HandCoins}
+                pending={pending}
+                error={error}
+                onConfirm={() => save([{ entity: "ledger_obligation", op: "DELETE", id: obligation.id, payload: {} }], close)}
+              />
             )}
           </div>
         )}

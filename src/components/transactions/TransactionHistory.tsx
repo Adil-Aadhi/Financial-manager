@@ -563,6 +563,8 @@ const TransactionRow = React.memo(function TransactionRow({
   };
 
   const revealed = swipeOffset < 0;
+  /** 0 to 1: how far the row is swiped open. Delete fades in with the finger. */
+  const revealProgress = Math.abs(swipeOffset) / SWIPE_ACTION_WIDTH;
 
   return (
     <li
@@ -575,7 +577,12 @@ const TransactionRow = React.memo(function TransactionRow({
     >
       {!managed && (
         <div
-          className="absolute inset-y-0 right-0 flex w-[84px] items-stretch border-l border-danger/20 bg-danger/12 sm:hidden"
+          className={cn(
+            "absolute inset-y-0 right-0 flex w-[84px] items-stretch border-l border-danger/20 bg-danger/12 sm:hidden",
+            !revealed && "pointer-events-none",
+            !isSwiping && "transition-opacity duration-200"
+          )}
+          style={{ opacity: revealProgress }}
           aria-hidden={!revealed}
         >
           <button
@@ -588,7 +595,11 @@ const TransactionRow = React.memo(function TransactionRow({
             aria-label={`Delete ${title}`}
             className="flex w-full touch-manipulation cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-semibold text-danger"
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <Trash2
+              className={cn("h-4 w-4", !isSwiping && "transition-transform duration-200")}
+              style={{ transform: `scale(${0.7 + 0.3 * revealProgress})` }}
+              aria-hidden="true"
+            />
             Delete
           </button>
         </div>
@@ -606,7 +617,9 @@ const TransactionRow = React.memo(function TransactionRow({
         aria-label={managed ? `View ${title} (managed by Installments)` : `Edit ${title}`}
         style={swipeOffset ? { transform: `translate3d(${swipeOffset}px, 0, 0)` } : undefined}
         className={cn(
-          "relative z-10 flex min-w-0 flex-1 touch-pan-y cursor-pointer items-center gap-3 bg-canvas px-3 py-2.5 text-left hover:bg-glass-hover active:bg-glass-hover sm:bg-transparent sm:px-4 sm:py-3",
+          "relative z-10 flex min-w-0 flex-1 touch-pan-y cursor-pointer items-center gap-3 bg-canvas px-3 py-2.5 text-left sm:bg-transparent sm:px-4 sm:py-3",
+          // On phones the row covers Delete, so its pressed colour has to be solid.
+          "active:bg-canvas-pressed sm:hover:bg-glass-hover sm:active:bg-glass-hover",
           !isSwiping && "transition-[transform,background-color] duration-200"
         )}
       >

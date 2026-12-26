@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { Palette } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { swallowNextClick, usePopoverExit } from "@/components/ui/popoverExit";
 import { ThemeToggle } from "./ThemeToggle";
 import { AccentPicker } from "./AccentPicker";
 
@@ -15,6 +16,7 @@ import { AccentPicker } from "./AccentPicker";
  */
 export function AppearanceMenu() {
   const [open, setOpen] = useState(false);
+  const { isPresent, isClosing, onAnimationEnd } = usePopoverExit(open);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -33,7 +35,9 @@ export function AppearanceMenu() {
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (!document.contains(t)) return;
-      if (!panelRef.current?.contains(t) && !buttonRef.current?.contains(t)) setOpen(false);
+      if (panelRef.current?.contains(t) || buttonRef.current?.contains(t)) return;
+      swallowNextClick();
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", onDown);
@@ -58,7 +62,7 @@ export function AppearanceMenu() {
         aria-haspopup="dialog"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-colors",
+          "flex h-9 w-9 cursor-pointer touch-manipulation items-center justify-center rounded-xl border transition-colors",
           open
             ? "border-accent/40 bg-accent/12 text-accent"
             : "border-line bg-glass-hover text-fg-muted hover:text-fg"
@@ -67,21 +71,36 @@ export function AppearanceMenu() {
         <Palette className="h-[18px] w-[18px]" />
       </button>
 
-      {open &&
+      {isPresent &&
         pos &&
         createPortal(
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-label="Appearance"
-            style={{ top: pos.top, right: pos.right }}
-            className="glass-strong glass-float glass-edge fixed z-[60] w-[272px] animate-rise rounded-2xl p-4 text-fg"
-          >
-            <p className="text-xs font-medium text-fg-subtle">Mode</p>
-            <ThemeToggle className="mt-2" />
-            <p className="mt-4 text-xs font-medium text-fg-subtle">Colour</p>
-            <AccentPicker className="mt-2" />
-          </div>,
+          <>
+            {/* Backdrop. The document listener above closes the menu when it is touched. */}
+            <div
+              className={cn(
+                "sheet-backdrop fixed inset-0 z-[55] touch-manipulation",
+                isClosing ? "pointer-events-none animate-fade-out" : "animate-fade"
+              )}
+              onAnimationEnd={onAnimationEnd}
+              aria-hidden="true"
+            />
+            <div
+              ref={panelRef}
+              role="dialog"
+              aria-label="Appearance"
+              inert={isClosing}
+              style={{ top: pos.top, right: pos.right }}
+              className={cn(
+                "glass-strong glass-float glass-edge fixed z-[60] w-[272px] rounded-2xl p-4 text-fg",
+                isClosing ? "animate-fall" : "animate-rise"
+              )}
+            >
+              <p className="text-xs font-medium text-fg-subtle">Mode</p>
+              <ThemeToggle className="mt-2" />
+              <p className="mt-4 text-xs font-medium text-fg-subtle">Colour</p>
+              <AccentPicker className="mt-2" />
+            </div>
+          </>,
           document.body
         )}
     </>
