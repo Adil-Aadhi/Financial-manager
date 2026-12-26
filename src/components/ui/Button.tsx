@@ -11,7 +11,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const base =
-  "group/btn relative inline-flex items-center justify-center font-semibold rounded-xl select-none cursor-pointer transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-55 active:scale-[0.985]";
+  "group/btn relative inline-flex items-center justify-center font-semibold rounded-xl select-none cursor-pointer transition-[background-color,border-color,color,opacity,filter,scale,translate] duration-200 ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-55 active:scale-[0.97]";
 
 /** Exported so links can look like buttons: cn(buttonVariants.secondary, buttonSizes.md, ...) */
 export const buttonBase = base;

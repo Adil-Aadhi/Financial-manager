@@ -10,7 +10,6 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Ellipsis } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
@@ -18,12 +17,13 @@ import {
   DESKTOP_MORE_NAV_ITEMS,
   isActivePath,
 } from "./nav-items";
+import { useTappedPath } from "./useTappedPath";
 
 const emptySubscribe = () => () => {};
 
 /** Desktop navbar links (lg+). Mobile uses BottomNav. */
 export function TopNav() {
-  const pathname = usePathname();
+  const { pathname, highlightedPath, setTappedPath } = useTappedPath();
   const [isOpen, setIsOpen] = useState(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
@@ -92,7 +92,7 @@ export function TopNav() {
   }, [isOpen, place]);
 
   const isMoreActive =
-    DESKTOP_MORE_NAV_ITEMS.some(({ href }) => isActivePath(pathname, href)) ||
+    DESKTOP_MORE_NAV_ITEMS.some(({ href }) => isActivePath(highlightedPath, href)) ||
     isOpen;
 
   return (
@@ -102,12 +102,13 @@ export function TopNav() {
         className="hidden items-center gap-1 rounded-xl border border-line bg-glass-hover p-1 lg:flex"
       >
         {DESKTOP_NAV_ITEMS.map(({ label, href, icon: Icon }) => {
-          const active = isActivePath(pathname, href);
+          const active = isActivePath(highlightedPath, href);
           return (
             <Link
               key={href}
               href={href}
-              aria-current={active ? "page" : undefined}
+              onNavigate={() => setTappedPath(href)}
+              aria-current={isActivePath(pathname, href) ? "page" : undefined}
               className={cn(
                 "flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-all duration-200",
                 active
@@ -161,20 +162,21 @@ export function TopNav() {
             role="dialog"
             aria-label="More options"
             style={{ top: pos.top, right: pos.right }}
-            className="glass-strong glass-edge fixed z-50 hidden w-56 animate-rise rounded-2xl p-2 text-fg shadow-glass lg:block"
+            className="glass-strong glass-float glass-edge fixed z-50 hidden w-56 animate-rise rounded-2xl p-2 text-fg shadow-glass lg:block"
           >
             <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
               More
             </div>
             <div className="space-y-1">
               {DESKTOP_MORE_NAV_ITEMS.map(({ label, href, icon: ItemIcon }) => {
-                const active = isActivePath(pathname, href);
+                const active = isActivePath(highlightedPath, href);
                 return (
                   <Link
                     key={href}
                     href={href}
                     onClick={() => setIsOpen(false)}
-                    aria-current={active ? "page" : undefined}
+                    onNavigate={() => setTappedPath(href)}
+                    aria-current={isActivePath(pathname, href) ? "page" : undefined}
                     className={cn(
                       "flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
                       active

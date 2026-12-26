@@ -81,7 +81,7 @@ export function OverviewView() {
 
       <div className="grid gap-3 md:grid-cols-3">
         {methodCards.map((card) => (
-          <Link key={card.href} href={card.href} className="glass glass-edge group flex items-center gap-3 rounded-2xl p-4 transition-transform hover:-translate-y-0.5">
+          <Link key={card.href} href={card.href} className="glass glass-edge group flex items-center gap-3 rounded-2xl p-4 pressable hover:-translate-y-0.5">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">{card.icon}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-fg">{card.title}</span>

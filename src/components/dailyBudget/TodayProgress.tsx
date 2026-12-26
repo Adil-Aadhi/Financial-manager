@@ -2,6 +2,7 @@
 
 import React from "react";
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
+import { ProgressFill } from "@/components/ui/ProgressFill";
 import { formatPercent, getBudgetStatus, type BudgetLevel } from "@/lib/budget";
 import { cn } from "@/lib/cn";
 
@@ -59,10 +60,7 @@ export function TodayProgress({ allowance, spent }: { allowance: number; spent: 
         aria-valuetext={`${percentLabel} of today's allowance used`}
         className="h-2.5 overflow-hidden rounded-full bg-line"
       >
-        <div
-          className={cn("h-full rounded-full transition-[width] duration-500 ease-out", style.bar)}
-          style={{ width: `${Math.min(100, status.percentUsed)}%` }}
-        />
+        <ProgressFill percent={status.percentUsed} className={style.bar} />
       </div>
       <div className="mt-2 flex items-start justify-between gap-3 text-xs">
         <p className={cn("flex min-w-0 items-start gap-1.5 font-medium", style.text)}>

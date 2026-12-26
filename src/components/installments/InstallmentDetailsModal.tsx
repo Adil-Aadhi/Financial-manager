@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { SectionRefreshIndicator } from "@/components/ui/SectionRefreshIndicator";
+import { ProgressFill } from "@/components/ui/ProgressFill";
 import { cn } from "@/lib/cn";
 import {
   formatInstallmentDate,
@@ -152,7 +153,7 @@ export function InstallmentDetailsModal({
           <InstallmentStatusBadge status={summary.status} />
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={summary.progress} aria-label="Repayment progress">
-          <span className={cn("block h-full rounded-full", summary.status === "overdue" ? "bg-danger" : "bg-brand")} style={{ width: `${summary.progress}%` }} />
+          <ProgressFill percent={summary.progress} className={summary.status === "overdue" ? "bg-danger" : "bg-brand"} />
         </div>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs sm:grid-cols-4">

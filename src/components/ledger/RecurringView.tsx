@@ -62,7 +62,7 @@ export function RecurringView() {
                 key={group.id}
                 type="button"
                 onClick={() => open({ kind: "groupDetails", groupId: group.id })}
-                className="glass rounded-2xl p-4 text-left transition-transform hover:-translate-y-0.5"
+                className="glass rounded-2xl p-4 text-left pressable hover:-translate-y-0.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">

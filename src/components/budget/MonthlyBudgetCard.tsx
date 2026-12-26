@@ -2,7 +2,9 @@
 
 import React, { useState } from "react";
 import { CircleAlert, CircleCheck, Pencil, Target, TriangleAlert } from "lucide-react";
+import { AnimatedMoney } from "@/components/ui/AnimatedMoney";
 import { Button } from "@/components/ui/Button";
+import { ProgressFill } from "@/components/ui/ProgressFill";
 import { SectionRefreshIndicator } from "@/components/ui/SectionRefreshIndicator";
 import { cn } from "@/lib/cn";
 import { formatPercent, getBudgetStatus, type BudgetLevel } from "@/lib/budget";
@@ -87,7 +89,7 @@ export function MonthlyBudgetCard({
     <>
       <section
         aria-label="Monthly budget"
-        className="glass-strong glass-edge animate-rise overflow-hidden rounded-3xl p-4 sm:p-7"
+        className="glass-strong glass-edge overflow-hidden rounded-3xl p-4 sm:p-7"
       >
         <div className="pointer-events-none absolute -left-16 -bottom-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--aurora-2),transparent_70%)]" />
         {header}
@@ -183,7 +185,7 @@ function BudgetDetails({
           exceeded ? "text-danger" : "text-fg"
         )}
       >
-        {formatMoney(exceeded ? status.exceededBy : status.remaining, currency)}
+        <AnimatedMoney value={exceeded ? status.exceededBy : status.remaining} currency={currency} />
       </p>
 
       {/* Progress */}
@@ -197,10 +199,7 @@ function BudgetDetails({
           aria-valuetext={`${percentLabel} of budget used`}
           className="h-2.5 overflow-hidden rounded-full bg-line"
         >
-          <div
-            className={cn("h-full rounded-full transition-[width] duration-500 ease-out", style.bar)}
-            style={{ width: `${Math.min(100, status.percentUsed)}%` }}
-          />
+          <ProgressFill percent={status.percentUsed} className={style.bar} />
         </div>
         <div className="mt-2 flex items-start justify-between gap-3 text-xs">
           <p className={cn("flex min-w-0 items-start gap-1.5 font-medium", style.text)}>

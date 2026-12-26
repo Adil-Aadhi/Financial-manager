@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, UserRound } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useLedger } from "./LedgerProvider";
-import { newId, useLedgerSave } from "./ledgerUi";
+import { ConfirmDelete, newId, useLedgerSave } from "./ledgerUi";
 
 /** Add or edit a person. A person with history is archived, not deleted. */
 export function PersonFormModal({ personId }: { personId?: string }) {
@@ -66,16 +66,14 @@ export function PersonFormModal({ personId }: { personId?: string }) {
               </Button>
             )}
             {!hasHistory && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                leftIcon={<Trash2 className="h-4 w-4" />}
-                onClick={() => save([{ entity: "ledger_person", op: "DELETE", id, payload: {} }], close)}
-                disabled={pending}
-              >
-                Delete
-              </Button>
+              <ConfirmDelete
+                what="person"
+                name={person.name}
+                icon={UserRound}
+                pending={pending}
+                error={error}
+                onConfirm={() => save([{ entity: "ledger_person", op: "DELETE", id, payload: {} }], close)}
+              />
             )}
           </div>
         )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Users, X } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -12,7 +12,7 @@ import { LEDGER_FREQUENCIES, MAX_EARLIER_PERIODS, earlierDueChanges, type Ledger
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useLedger } from "./LedgerProvider";
 import { EMPTY_PERSON_CHOICE, PersonPicker, resolvePersonChoice, type PersonChoice } from "./PersonPicker";
-import { FormSectionTitle, newId, useLedgerSave } from "./ledgerUi";
+import { ConfirmDelete, FormSectionTitle, newId, useLedgerSave } from "./ledgerUi";
 
 interface MemberRow {
   key: string;
@@ -49,7 +49,6 @@ export function GroupFormModal({ groupId }: { groupId?: string }) {
   const [isActive, setIsActive] = useState(existing?.is_active ?? true);
   const [defaultAmount, setDefaultAmount] = useState("");
   const [rows, setRows] = useState<MemberRow[]>(() => (existing ? [] : [blank(today)]));
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { save, pending, error, setError } = useLedgerSave();
 
   // A group created by mistake can be deleted with its members and dues, unless any of its dues has
@@ -214,34 +213,20 @@ export function GroupFormModal({ groupId }: { groupId?: string }) {
           <section className="space-y-2 border-t border-line pt-4">
             {deleteBlock ? (
               <p className="text-[11px] text-fg-subtle">{deleteBlock}</p>
-            ) : confirmingDelete ? (
-              <div className="space-y-3 rounded-xl border border-danger/25 bg-danger/8 px-3 py-3">
-                <p className="text-xs text-fg">
-                  Delete <span className="font-semibold">{existing.name}</span>
-                  {memberCount > 0 || dueCount > 0
-                    ? ` with its ${memberCount} member${memberCount === 1 ? "" : "s"} and ${dueCount} due${dueCount === 1 ? "" : "s"}`
-                    : ""}
-                  ? This can&apos;t be undone.
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="danger"
-                    isLoading={pending}
-                    onClick={() => save([{ entity: "ledger_group", op: "DELETE", id, payload: {} }], closeAll)}
-                  >
-                    Delete group
-                  </Button>
-                  <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setConfirmingDelete(false)}>
-                    Keep
-                  </Button>
-                </div>
-              </div>
             ) : (
-              <Button type="button" variant="ghost" size="sm" leftIcon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmingDelete(true)}>
-                Delete group
-              </Button>
+              <ConfirmDelete
+                what="group"
+                name={existing.name}
+                note={
+                  memberCount > 0 || dueCount > 0
+                    ? `Its ${memberCount} member${memberCount === 1 ? "" : "s"} and ${dueCount} due${dueCount === 1 ? "" : "s"} are deleted too.`
+                    : undefined
+                }
+                icon={Users}
+                pending={pending}
+                error={error}
+                onConfirm={() => save([{ entity: "ledger_group", op: "DELETE", id, payload: {} }], closeAll)}
+              />
             )}
           </section>
         )}

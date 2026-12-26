@@ -3,6 +3,7 @@
 import React, {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -11,6 +12,8 @@ import React, {
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { backdropStrength, restAfterDrag } from "./sheetDrag";
+import { playSheetExit } from "./sheetExit";
 
 export interface ModalProps {
   isOpen: boolean;
@@ -25,14 +28,41 @@ export interface ModalProps {
 const emptySubscribe = () => () => {};
 const MOBILE_MODAL_QUERY = "(max-width: 639px)";
 const CLOSE_FALLBACK_MS = 450;
-const SNAP_DURATION_MS = 300;
+const SETTLE_MS = 300;
+const SETTLE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** Holding still this long before letting go means the drag has no speed left. */
+const PAUSE_MS = 80;
 
 interface DragState {
   pointerId: number;
   startY: number;
-  startOffset: number;
-  startedAt: number;
+  startHeight: number;
+  lastY: number;
+  lastAt: number;
+  velocity: number;
   moved: boolean;
+  onGrabber: boolean;
+}
+
+/** Sheets can stack, and stacked ones may close together in any order. The last one unlocks the page. */
+let scrollLocks = 0;
+let unlockedOverflow = "";
+
+function lockPageScroll() {
+  if (scrollLocks === 0) {
+    unlockedOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  scrollLocks += 1;
+  return () => {
+    scrollLocks -= 1;
+    if (scrollLocks === 0) document.body.style.overflow = unlockedOverflow;
+  };
+}
+
+function isTopSheet(root: HTMLElement | null) {
+  const sheets = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+  return sheets[sheets.length - 1] === root;
 }
 
 export function Modal({
@@ -49,17 +79,26 @@ export function Modal({
     () => true,
     () => false
   );
+  const titleId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** The closing animation has already run, so removing the modal needs no other one. */
+  const exitPlayedRef = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLDivElement>(null);
+  const dragZoneRef = useRef<HTMLDivElement>(null);
   const titleHandleRef = useRef<HTMLDivElement>(null);
   const isOpenRef = useRef(isOpen);
   const onCloseRef = useRef(onClose);
   const isClosingRef = useRef(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const restoreScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragRef = useRef<DragState | null>(null);
-  const savedScrollTopRef = useRef(0);
+  /** The height the sheet opened at, measured before the user first resizes it. */
+  const normalHeightRef = useRef(0);
+  /** The user has resized the sheet, so its height no longer follows its content. */
+  const isResizedRef = useRef(false);
+  const pointerEndedAtRef = useRef(0);
   const [isPresent, setIsPresent] = useState(isOpen);
   const [isEntering, setIsEntering] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
@@ -67,9 +106,6 @@ export function Modal({
   const [previousIsOpen, setPreviousIsOpen] = useState(isOpen);
   const [isMobile, setIsMobile] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
-  const [minimizedOffset, setMinimizedOffset] = useState(0);
-  const [dragOffset, setDragOffset] = useState<number | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
 
   if (isOpen !== previousIsOpen) {
     setPreviousIsOpen(isOpen);
@@ -83,8 +119,6 @@ export function Modal({
       setIsEntering(false);
       setIsClosing(true);
       setCloseIntent("external");
-      setIsDragging(false);
-      setDragOffset(null);
     }
   }
 
@@ -100,18 +134,34 @@ export function Modal({
     }
   }, []);
 
-  const clearRestoreScrollTimer = useCallback(() => {
-    if (restoreScrollTimerRef.current) {
-      clearTimeout(restoreScrollTimerRef.current);
-      restoreScrollTimerRef.current = null;
+  const clearSettleTimer = useCallback(() => {
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
     }
   }, []);
+
+  /** Back to the height the content gives the sheet. */
+  const clearSize = useCallback(() => {
+    clearSettleTimer();
+    isResizedRef.current = false;
+    if (panelRef.current) {
+      panelRef.current.style.height = "";
+      panelRef.current.style.transform = "";
+      panelRef.current.style.transition = "";
+    }
+    if (backdropRef.current) {
+      backdropRef.current.style.removeProperty("--sheet-focus");
+      backdropRef.current.style.transition = "";
+    }
+  }, [clearSettleTimer]);
 
   const finishClose = useCallback(() => {
     if (!isClosingRef.current || !closeIntent) return;
 
     clearCloseTimer();
     isClosingRef.current = false;
+    exitPlayedRef.current = true;
 
     if (closeIntent === "external") {
       setIsClosing(false);
@@ -125,8 +175,10 @@ export function Modal({
       closeTimerRef.current = null;
       if (isOpenRef.current) {
         // A guarded onClose callback may intentionally keep the modal open.
+        exitPlayedRef.current = false;
         setIsClosing(false);
         setCloseIntent(null);
+        setIsMinimized(false);
         setIsEntering(true);
       } else {
         setIsClosing(false);
@@ -136,20 +188,15 @@ export function Modal({
     }, 32);
   }, [clearCloseTimer, closeIntent]);
 
-  const beginRequestedClose = useCallback((preserveDragOffset = false) => {
+  const requestClose = useCallback(() => {
     if (isClosingRef.current || isClosing) return;
 
     isClosingRef.current = true;
     dragRef.current = null;
-    setIsDragging(false);
-    if (!preserveDragOffset) setDragOffset(null);
     setIsEntering(false);
     setIsClosing(true);
     setCloseIntent("notify");
   }, [isClosing]);
-
-  const requestClose = useCallback(() => beginRequestedClose(), [beginRequestedClose]);
-  const requestCloseFromDrag = useCallback(() => beginRequestedClose(true), [beginRequestedClose]);
 
   useEffect(() => {
     if (!isClosing || !closeIntent) {
@@ -170,8 +217,7 @@ export function Modal({
       setIsMobile(mobile);
       if (!mobile) {
         dragRef.current = null;
-        setIsDragging(false);
-        setDragOffset(null);
+        clearSize();
         setIsMinimized(false);
       }
     };
@@ -179,159 +225,193 @@ export function Modal({
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
-  }, []);
+  }, [clearSize]);
 
-  const measureMinimizedOffset = useCallback(() => {
-    const panel = panelRef.current;
-    const header = headerRef.current;
-    if (!panel || !header) return 0;
-
-    const panelRect = panel.getBoundingClientRect();
-    const headerRect = header.getBoundingClientRect();
-    const visibleHeaderHeight = headerRect.bottom - panelRect.top;
-    const nextOffset = Math.max(0, panelRect.height - visibleHeaderHeight);
-    setMinimizedOffset(nextOffset);
-    return nextOffset;
-  }, []);
-
+  // Every opening starts at the normal height, also when it reopens before it finished closing.
   useLayoutEffect(() => {
-    if (!isPresent || !isMobile) return;
+    if (isEntering) clearSize();
+  }, [clearSize, isEntering]);
 
-    measureMinimizedOffset();
-    const observer = new ResizeObserver(measureMinimizedOffset);
-    if (panelRef.current) observer.observe(panelRef.current);
-    if (headerRef.current) observer.observe(headerRef.current);
-    window.addEventListener("orientationchange", measureMinimizedOffset);
+  // Most callers unmount the modal right after a save. Play its closing animation anyway.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!isMounted || !isPresent || !root) return;
+    exitPlayedRef.current = false;
     return () => {
-      observer.disconnect();
-      window.removeEventListener("orientationchange", measureMinimizedOffset);
+      if (!exitPlayedRef.current && !isClosingRef.current) playSheetExit(root);
     };
-  }, [isMobile, isPresent, measureMinimizedOffset, title, description]);
+  }, [isMounted, isPresent]);
+
+  const measure = useCallback(() => {
+    const panel = panelRef.current;
+    const dragZone = dragZoneRef.current;
+    const scrollArea = scrollRef.current;
+    if (!panel || !dragZone || !scrollArea) return null;
+
+    if (!isResizedRef.current) normalHeightRef.current = panel.offsetHeight;
+    // The body's bottom padding clears the home indicator, so the minimized title must too.
+    const minHeight = dragZone.offsetHeight + parseFloat(getComputedStyle(scrollArea).paddingBottom);
+    const maxHeight = parseFloat(getComputedStyle(panel).maxHeight) || window.innerHeight;
+    return { minHeight, normalHeight: Math.min(normalHeightRef.current, maxHeight) };
+  }, []);
+
+  /**
+   * Sizes the sheet so `visible` px show. It really changes height, so the content stays scrollable
+   * down to its last button. Below the title it slides off instead. Written straight to the
+   * elements: a render per finger move would make the form inside pay for the drag.
+   */
+  const showHeight = useCallback((visible: number, settle: boolean) => {
+    const panel = panelRef.current;
+    const backdrop = backdropRef.current;
+    const sizes = measure();
+    if (!panel || !backdrop || !sizes) return;
+
+    clearSettleTimer();
+    if (settle && !isResizedRef.current) {
+      // A transition needs a starting height; the content height is "auto".
+      panel.style.height = `${panel.offsetHeight}px`;
+      void panel.offsetHeight;
+    }
+    isResizedRef.current = true;
+    panel.style.transition = settle
+      ? `height ${SETTLE_MS}ms ${SETTLE_EASING}, transform ${SETTLE_MS}ms ${SETTLE_EASING}`
+      : "none";
+    panel.style.height = `${Math.max(visible, sizes.minHeight)}px`;
+    panel.style.transform = `translate3d(0, ${Math.max(0, sizes.minHeight - visible)}px, 0)`;
+    backdrop.style.transition = settle
+      ? `backdrop-filter ${SETTLE_MS}ms ${SETTLE_EASING}, background-color ${SETTLE_MS}ms ${SETTLE_EASING}`
+      : "none";
+    backdrop.style.setProperty(
+      "--sheet-focus",
+      String(backdropStrength(visible, sizes.minHeight, sizes.normalHeight))
+    );
+  }, [clearSettleTimer, measure]);
 
   const minimize = useCallback(() => {
-    if (!isMobile || isClosingRef.current) return;
-
-    const scrollArea = scrollRef.current;
-    if (scrollArea) {
-      savedScrollTopRef.current = scrollArea.scrollTop;
-      scrollArea.scrollTop = 0;
-    }
-    measureMinimizedOffset();
-    setDragOffset(null);
+    const sizes = measure();
+    if (!sizes) return;
+    showHeight(sizes.minHeight, true);
     setIsMinimized(true);
     requestAnimationFrame(() => titleHandleRef.current?.focus({ preventScroll: true }));
-  }, [isMobile, measureMinimizedOffset]);
+  }, [measure, showHeight]);
 
-  const expand = useCallback(() => {
-    if (!isMobile || isClosingRef.current) return;
-
-    clearRestoreScrollTimer();
-    setDragOffset(null);
+  const restoreNormal = useCallback(() => {
+    const sizes = measure();
+    if (!sizes) return;
+    showHeight(sizes.normalHeight, true);
     setIsMinimized(false);
-    restoreScrollTimerRef.current = setTimeout(() => {
-      if (scrollRef.current) scrollRef.current.scrollTop = savedScrollTopRef.current;
-    }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : SNAP_DURATION_MS);
-  }, [clearRestoreScrollTimer, isMobile]);
+    // Then let the content decide again, so a new field or error can grow the sheet.
+    settleTimerRef.current = setTimeout(clearSize, SETTLE_MS);
+  }, [clearSize, measure, showHeight]);
 
-  const handleHeaderPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+  const toggleMinimized = useCallback(() => {
     if (!isMobile || isEntering || isClosingRef.current) return;
-    const interactiveTarget = (event.target as HTMLElement).closest("button, a, input, select, textarea, [role='button']");
-    if (interactiveTarget && interactiveTarget !== titleHandleRef.current) return;
+    if (isMinimized) restoreNormal();
+    else minimize();
+  }, [isEntering, isMinimized, isMobile, minimize, restoreNormal]);
 
-    const startOffset = isMinimized ? minimizedOffset : 0;
+  // The heights were measured for the old orientation.
+  useEffect(() => {
+    if (!isPresent || !isMobile) return;
+    const reset = () => {
+      dragRef.current = null;
+      clearSize();
+      setIsMinimized(false);
+    };
+    window.addEventListener("orientationchange", reset);
+    return () => window.removeEventListener("orientationchange", reset);
+  }, [clearSize, isMobile, isPresent]);
+
+  const handleDragStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const panel = panelRef.current;
+    if (!panel || !isMobile || isEntering || isClosingRef.current || dragRef.current) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
     dragRef.current = {
       pointerId: event.pointerId,
       startY: event.clientY,
-      startOffset,
-      startedAt: performance.now(),
+      startHeight: panel.getBoundingClientRect().height,
+      lastY: event.clientY,
+      lastAt: event.timeStamp,
+      velocity: 0,
       moved: false,
+      onGrabber: Boolean((event.target as HTMLElement).closest("[data-sheet-grabber]")),
     };
     event.currentTarget.setPointerCapture(event.pointerId);
-    setIsDragging(true);
-    setDragOffset(startOffset);
-  }, [isEntering, isMinimized, isMobile, minimizedOffset]);
+  }, [isEntering, isMobile]);
 
-  const handleHeaderPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+  const handleDragMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
 
-    const delta = event.clientY - drag.startY;
-    if (Math.abs(delta) > 4) drag.moved = true;
-    const maximumOffset = isMinimized
-      ? panelRef.current?.offsetHeight ?? minimizedOffset
-      : minimizedOffset;
-    const nextOffset = Math.min(maximumOffset, Math.max(0, drag.startOffset + delta));
-    setDragOffset(nextOffset);
-  }, [isMinimized, minimizedOffset]);
-
-  const finishHeaderDrag = useCallback((event: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
+    if (!drag.moved) {
+      if (Math.abs(event.clientY - drag.startY) <= 4) return;
+      drag.moved = true;
+      setIsMinimized(false);
     }
+    const elapsed = event.timeStamp - drag.lastAt;
+    if (elapsed > 0) {
+      drag.velocity = (event.clientY - drag.lastY) / elapsed;
+      drag.lastY = event.clientY;
+      drag.lastAt = event.timeStamp;
+    }
+    // Never taller than it opened: extra height would only lift the buttons off the bottom.
+    const tallest = measure()?.normalHeight ?? drag.startHeight;
+    showHeight(Math.min(tallest, Math.max(0, drag.startHeight + drag.startY - event.clientY)), false);
+  }, [measure, showHeight]);
+
+  const handleDragEnd = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    setIsDragging(false);
+    pointerEndedAtRef.current = event.timeStamp;
 
-    if (cancelled) {
-      setDragOffset(null);
+    if (!drag.moved) {
+      if (event.type === "pointercancel") return;
+      if (drag.onGrabber) toggleMinimized();
+      else if (isMinimized) restoreNormal();
       return;
     }
 
-    const delta = event.clientY - drag.startY;
-    const elapsed = Math.max(performance.now() - drag.startedAt, 1);
-    const velocity = delta / elapsed;
-    const maximumOffset = isMinimized
-      ? panelRef.current?.offsetHeight ?? minimizedOffset
-      : minimizedOffset;
-    const currentOffset = Math.min(maximumOffset, Math.max(0, drag.startOffset + delta));
+    const sizes = measure();
+    if (!sizes) return;
+    const cancelled = event.type === "pointercancel";
+    const endY = cancelled ? drag.lastY : event.clientY;
+    const rest = restAfterDrag({
+      ...sizes,
+      height: Math.max(0, drag.startHeight + drag.startY - endY),
+      velocity: cancelled || event.timeStamp - drag.lastAt > PAUSE_MS ? 0 : drag.velocity,
+      startedMinimized: drag.startHeight <= sizes.minHeight + 1,
+    });
 
-    if (isMinimized) {
-      if (delta > 32 || velocity > 0.4 || currentOffset > minimizedOffset + 20) {
-        setDragOffset(currentOffset);
-        requestCloseFromDrag();
-        return;
-      }
-      if (!drag.moved || delta < -48 || velocity < -0.45 || currentOffset < minimizedOffset * 0.65) {
-        expand();
-      } else {
-        setDragOffset(null);
-      }
-      return;
-    }
-
-    if (delta > 64 || velocity > 0.45 || currentOffset > minimizedOffset * 0.25) {
-      minimize();
-    } else {
-      setDragOffset(null);
-    }
-  }, [expand, isMinimized, minimize, minimizedOffset, requestCloseFromDrag]);
+    // The system taking over the touch must not close a form.
+    if (rest.kind === "close" && !cancelled) requestClose();
+    else if (rest.kind === "minimized" || rest.kind === "close") minimize();
+    else if (rest.kind === "normal") restoreNormal();
+    else showHeight(rest.height, true);
+  }, [isMinimized, measure, minimize, requestClose, restoreNormal, showHeight, toggleMinimized]);
 
   useEffect(() => {
     if (!isPresent) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && isTopSheet(rootRef.current)) {
         requestClose();
       }
     };
 
-    // Lock body scroll while modal is open
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
+    const unlockPageScroll = lockPageScroll();
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = originalOverflow;
+      unlockPageScroll();
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isPresent, requestClose]);
 
   useEffect(() => () => {
     clearCloseTimer();
-    clearRestoreScrollTimer();
-  }, [clearCloseTimer, clearRestoreScrollTimer]);
+    clearSettleTimer();
+  }, [clearCloseTimer, clearSettleTimer]);
 
   if (!isMounted || !isPresent) return null;
 
@@ -345,9 +425,10 @@ export function Modal({
   // sm+: centred floating dialog.
   const modalContent = (
     <div
+      ref={rootRef}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       className={cn(
         "fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6",
         isClosing && "pointer-events-none"
@@ -355,8 +436,10 @@ export function Modal({
     >
       {/* Backdrop */}
       <div
+        ref={backdropRef}
+        data-sheet-backdrop=""
         className={cn(
-          "fixed inset-0 bg-canvas/60 backdrop-blur-md",
+          "sheet-backdrop fixed inset-0",
           isClosing ? "animate-fade-out" : "animate-fade"
         )}
         onClick={requestClose}
@@ -366,51 +449,50 @@ export function Modal({
       {/* Modal Surface */}
       <div
         ref={panelRef}
+        data-sheet-panel=""
         onAnimationEnd={(event) => {
           if (event.currentTarget !== event.target) return;
           if (isClosingRef.current) finishClose();
           else setIsEntering(false);
         }}
-        style={
-          isMobile && (dragOffset !== null || isMinimized)
-            ? { transform: `translate3d(0, ${dragOffset ?? minimizedOffset}px, 0)` }
-            : undefined
-        }
         className={cn(
-          "glass-strong glass-edge relative z-10 flex max-h-[92dvh] w-full flex-col rounded-t-[28px] text-fg shadow-glass",
+          "glass-strong glass-float glass-edge relative z-10 flex max-h-[92dvh] w-full flex-col rounded-t-[28px] text-fg shadow-glass",
           "sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl",
           isEntering && "animate-sheet sm:animate-rise",
           isClosing && "animate-sheet-out sm:animate-fall",
-          !isEntering && !isClosing && !isDragging && "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           sizeClasses[size],
           className
         )}
       >
+        {/* Line and title: stays put while the body scrolls. On mobile, dragging it resizes the sheet. */}
         <div
-          ref={scrollRef}
-          className={cn(
-            "min-h-0 overscroll-contain rounded-[inherit] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:overflow-y-auto sm:p-7",
-            isMinimized ? "overflow-hidden" : "overflow-y-auto"
-          )}
+          ref={dragZoneRef}
+          onPointerDown={handleDragStart}
+          onPointerMove={handleDragMove}
+          onPointerUp={handleDragEnd}
+          onPointerCancel={handleDragEnd}
+          className="shrink-0 touch-none select-none px-4 sm:touch-auto sm:select-text sm:px-7 sm:pt-7"
         >
-          {/* Grabber (mobile only) */}
-          <div
-            className={cn(
-              "mx-auto mb-2 h-1 rounded-full transition-[width,background-color] duration-200 sm:hidden",
-              isMinimized ? "w-12 bg-accent" : "w-9 bg-line-strong"
-            )}
-            aria-hidden="true"
-          />
-
-          {/* Header */}
-          <div
-            ref={headerRef}
-            onPointerDown={handleHeaderPointerDown}
-            onPointerMove={handleHeaderPointerMove}
-            onPointerUp={(event) => finishHeaderDrag(event)}
-            onPointerCancel={(event) => finishHeaderDrag(event, true)}
-            className="flex touch-none select-none items-center justify-between gap-3 pb-3 sm:touch-auto sm:select-text sm:items-start sm:pb-4"
+          <button
+            type="button"
+            data-sheet-grabber=""
+            aria-label={isMinimized ? "Expand sheet" : "Minimize sheet"}
+            aria-expanded={!isMinimized}
+            onClick={(event) => {
+              // Keyboard and screen readers. Taps and drags were already handled when the finger lifted.
+              if (event.timeStamp - pointerEndedAtRef.current > 500) toggleMinimized();
+            }}
+            className="group/grabber flex h-7 w-full touch-none cursor-grab items-center justify-center rounded-full focus-visible:outline-none sm:hidden"
           >
+            <span
+              className={cn(
+                "h-[5px] w-10 rounded-full transition-colors duration-200 group-focus-visible/grabber:bg-accent group-active/grabber:bg-accent",
+                isMinimized ? "bg-accent" : "bg-line-strong"
+              )}
+            />
+          </button>
+
+          <div className="flex items-center justify-between gap-3 sm:items-start">
             <div
               ref={titleHandleRef}
               role={isMobile && isMinimized ? "button" : undefined}
@@ -420,13 +502,13 @@ export function Modal({
               onKeyDown={(event) => {
                 if (isMobile && isMinimized && (event.key === "Enter" || event.key === " ")) {
                   event.preventDefault();
-                  expand();
+                  restoreNormal();
                 }
               }}
               className="min-w-0 flex-1"
             >
               <h2
-                id="modal-title"
+                id={titleId}
                 className="truncate text-base font-semibold tracking-tight text-fg sm:text-xl"
               >
                 {title}
@@ -448,9 +530,17 @@ export function Modal({
               <X className="h-4 w-4" />
             </button>
           </div>
+        </div>
 
-          {/* Body */}
-          <div aria-hidden={isMinimized || undefined} inert={isMinimized || undefined}>{children}</div>
+        {/* Body */}
+        <div
+          ref={scrollRef}
+          data-sheet-scroll=""
+          aria-hidden={isMinimized || undefined}
+          inert={isMinimized || undefined}
+          className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:rounded-b-3xl sm:px-7 sm:pb-7"
+        >
+          {children}
         </div>
       </div>
     </div>

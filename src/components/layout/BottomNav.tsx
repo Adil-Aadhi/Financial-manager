@@ -3,9 +3,9 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Ellipsis, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { swallowNextClick, usePopoverExit } from "@/components/ui/popoverExit";
 import {
   MOBILE_LEFT_NAV_ITEMS,
   MOBILE_RIGHT_NAV_ITEMS,
@@ -13,14 +13,16 @@ import {
   isActivePath,
 } from "./nav-items";
 import { useFAB } from "./FABContext";
+import { useTappedPath } from "./useTappedPath";
 
 const emptySubscribe = () => () => {};
 
 /** iPhone-style tab bar: 2 tabs · raised Add · 1 tab + More. Sits above the home indicator. */
 export function BottomNav() {
-  const pathname = usePathname();
+  const { pathname, highlightedPath, setTappedPath } = useTappedPath();
   const { triggerAction, fabTooltip } = useFAB();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreExit = usePopoverExit(isMoreOpen);
   const [prevPathname, setPrevPathname] = useState(pathname);
 
   if (prevPathname !== pathname) {
@@ -47,21 +49,28 @@ export function BottomNav() {
   }, [isMoreOpen]);
 
   const isMoreActive =
-    MORE_NAV_ITEMS.some(({ href }) => isActivePath(pathname, href)) || isMoreOpen;
+    MORE_NAV_ITEMS.some(({ href }) => isActivePath(highlightedPath, href)) || isMoreOpen;
+
+  // The bar has five equal slots: left tabs, Add, right tabs, More. -1: no tab owns this page.
+  const slotHrefs = [...MOBILE_LEFT_NAV_ITEMS.map(({ href }) => href), null, ...MOBILE_RIGHT_NAV_ITEMS.map(({ href }) => href)];
+  const activeSlot = isMoreActive
+    ? slotHrefs.length
+    : slotHrefs.findIndex((href) => href !== null && isActivePath(highlightedPath, href));
 
   const renderTab = ({
     label,
     href,
     icon: Icon,
   }: (typeof MOBILE_LEFT_NAV_ITEMS)[number]) => {
-    const active = isActivePath(pathname, href);
+    const active = !isMoreOpen && isActivePath(highlightedPath, href);
     return (
       <Link
         key={href}
         href={href}
-        aria-current={active ? "page" : undefined}
+        onNavigate={() => setTappedPath(href)}
+        aria-current={isActivePath(pathname, href) ? "page" : undefined}
         className={cn(
-          "flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors",
+          "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors",
           active ? "text-accent" : "text-fg-subtle active:text-fg"
         )}
       >
@@ -77,7 +86,19 @@ export function BottomNav() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
       >
-        <div className="glass-strong glass-edge mx-auto flex max-w-md items-stretch rounded-[26px] px-1">
+        <div className="glass-strong glass-float glass-edge mx-auto flex max-w-md items-stretch rounded-[26px] px-1">
+          {/* Highlight that slides to the tapped tab */}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/5)] px-0.5 transition-[transform,opacity] duration-300 ease-smooth",
+              activeSlot < 0 && "opacity-0"
+            )}
+            style={{ transform: `translateX(${Math.max(activeSlot, 0) * 100}%)` }}
+          >
+            <span className="block h-full rounded-[20px] bg-accent/12" />
+          </span>
+
           {MOBILE_LEFT_NAV_ITEMS.map(renderTab)}
 
           <div className="flex flex-1 items-start justify-center">
@@ -102,7 +123,7 @@ export function BottomNav() {
             aria-haspopup="dialog"
             aria-label="More navigation options"
             className={cn(
-              "flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors",
+              "relative flex min-w-0 flex-1 cursor-pointer touch-manipulation flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors",
               isMoreActive ? "text-accent" : "text-fg-subtle active:text-fg"
             )}
           >
@@ -117,13 +138,20 @@ export function BottomNav() {
 
       {/* Popover More Menu portalled to body to prevent stacking context or blur issues */}
       {isMounted &&
-        isMoreOpen &&
+        moreExit.isPresent &&
         createPortal(
-          <div className="lg:hidden">
-            {/* Backdrop */}
+          <div className={cn("lg:hidden", moreExit.isClosing && "pointer-events-none")}>
+            {/* Backdrop. Closes on touch, not on the click that follows once the finger lifts. */}
             <div
-              className="fixed inset-0 z-50 bg-canvas/60 backdrop-blur-xs transition-opacity duration-150"
-              onClick={() => setIsMoreOpen(false)}
+              className={cn(
+                "sheet-backdrop fixed inset-0 z-50 touch-manipulation",
+                moreExit.isClosing ? "animate-fade-out" : "animate-fade"
+              )}
+              onPointerDown={() => {
+                swallowNextClick();
+                setIsMoreOpen(false);
+              }}
+              onAnimationEnd={moreExit.onAnimationEnd}
               aria-hidden="true"
             />
 
@@ -131,20 +159,25 @@ export function BottomNav() {
             <div
               role="dialog"
               aria-label="More options"
-              className="glass-strong glass-edge fixed bottom-[calc(4.75rem+max(0.75rem,env(safe-area-inset-bottom)))] right-3 z-50 w-56 max-w-[calc(100vw-1.5rem)] animate-rise rounded-2xl p-2 text-fg shadow-glass"
+              inert={moreExit.isClosing}
+              className={cn(
+                "glass-strong glass-float glass-edge fixed bottom-[calc(4.75rem+max(0.75rem,env(safe-area-inset-bottom)))] right-3 z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-2xl p-2 text-fg shadow-glass",
+                moreExit.isClosing ? "animate-fall" : "animate-rise"
+              )}
             >
               <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
                 More
               </div>
               <div className="space-y-1">
                 {MORE_NAV_ITEMS.map(({ label, href, icon: ItemIcon }) => {
-                  const active = isActivePath(pathname, href);
+                  const active = isActivePath(highlightedPath, href);
                   return (
                     <Link
                       key={href}
                       href={href}
                       onClick={() => setIsMoreOpen(false)}
-                      aria-current={active ? "page" : undefined}
+                      onNavigate={() => setTappedPath(href)}
+                      aria-current={isActivePath(pathname, href) ? "page" : undefined}
                       className={cn(
                         "flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
                         active

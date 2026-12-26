@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { HandCoins } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -10,7 +10,7 @@ import type { LedgerChange } from "@/lib/ledger";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useLedger } from "./LedgerProvider";
 import { EMPTY_PERSON_CHOICE, PersonPicker, resolvePersonChoice, type PersonChoice } from "./PersonPicker";
-import { newId, useLedgerSave } from "./ledgerUi";
+import { ConfirmDelete, ledgerMoney, newId, useLedgerSave } from "./ledgerUi";
 
 /** Quickly record that someone owes you money, without a group or a shared expense. */
 export function ManualDueFormModal({ obligationId }: { obligationId?: string }) {
@@ -76,16 +76,16 @@ export function ManualDueFormModal({ obligationId }: { obligationId?: string }) 
         </Button>
         {existing && existing.source === "manual" && (
           <div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              leftIcon={<Trash2 className="h-4 w-4" />}
-              disabled={pending || hasPayments}
-              onClick={() => save([{ entity: "ledger_obligation", op: "DELETE", id, payload: {} }], close)}
-            >
-              Delete due
-            </Button>
+            <ConfirmDelete
+              what="due"
+              name={`${person?.name ?? "Unknown"} · ${existing.title}`}
+              detail={ledgerMoney(Math.round(Number(existing.amount) * 100), existing.currency)}
+              icon={HandCoins}
+              pending={pending}
+              error={error}
+              disabled={hasPayments}
+              onConfirm={() => save([{ entity: "ledger_obligation", op: "DELETE", id, payload: {} }], close)}
+            />
             {hasPayments && <p className="mt-1 text-[11px] text-fg-subtle">A due with payments is kept for the history.</p>}
           </div>
         )}

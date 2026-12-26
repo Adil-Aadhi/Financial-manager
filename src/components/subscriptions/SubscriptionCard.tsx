@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays } from "lucide-react";
+import { ProgressFill } from "@/components/ui/ProgressFill";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
@@ -71,7 +72,7 @@ export function SubscriptionCard({
           </div>
           {subscription.lifecycle === "active" && (
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-label={`${progress}% of billing cycle elapsed`}>
-              <span className={cn("block h-full rounded-full", status === "overdue" ? "bg-danger" : status === "pending" ? "bg-warning" : "bg-brand")} style={{ width: `${progress}%` }} />
+              <ProgressFill percent={progress} className={status === "overdue" ? "bg-danger" : status === "pending" ? "bg-warning" : "bg-brand"} />
             </div>
           )}
         </div>
@@ -81,7 +82,7 @@ export function SubscriptionCard({
 
   if (!onClick) return <div className="rounded-2xl border border-line bg-glass-hover p-3.5">{content}</div>;
   return (
-    <button type="button" onClick={onClick} className="w-full cursor-pointer rounded-2xl border border-line bg-glass-hover p-3.5 text-left transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+    <button type="button" onClick={onClick} className="w-full cursor-pointer rounded-2xl border border-line bg-glass-hover p-3.5 text-left pressable hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
       {content}
     </button>
   );

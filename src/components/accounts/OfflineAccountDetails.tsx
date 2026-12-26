@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Landmark } from "lucide-react";
 import { TransactionHistory } from "@/components/transactions/TransactionHistory";
 import { Alert } from "@/components/ui/Alert";
+import { AnimatedMoney } from "@/components/ui/AnimatedMoney";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionRefreshIndicator } from "@/components/ui/SectionRefreshIndicator";
@@ -181,7 +182,7 @@ export function OfflineAccountDetails({
           to use it again.
         </Alert>
       )}
-      <section className="glass-strong glass-edge relative animate-rise overflow-hidden rounded-3xl p-4 sm:p-7">
+      <section className="glass-strong glass-edge relative overflow-hidden rounded-3xl p-4 sm:p-7">
         <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--aurora-1),transparent_70%)]" />
 
         <div className="relative flex items-center justify-between gap-3">
@@ -198,7 +199,7 @@ export function OfflineAccountDetails({
             currentBalance > 0 ? "text-positive" : currentBalance < 0 ? "text-danger" : "text-fg"
           )}
         >
-          {formatMoney(currentBalance, currency)}
+          <AnimatedMoney value={currentBalance} currency={currency} />
         </p>
         <p className="relative mt-2 text-xs text-fg-subtle">
           Opening <span className="font-money font-semibold">{formatMoney(openingBalance, currency)}</span>

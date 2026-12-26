@@ -57,7 +57,7 @@ export function ServiceWorkerRegistration() {
   return (
     <aside
       role="status"
-      className="glass-strong glass-edge fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl p-3 sm:bottom-6"
+      className="glass-strong glass-float glass-edge fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl p-3 sm:bottom-6"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
         <RefreshCw className="h-4 w-4" aria-hidden="true" />

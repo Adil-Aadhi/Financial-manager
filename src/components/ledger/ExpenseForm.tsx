@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, ReceiptText, X } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -12,7 +12,7 @@ import { splitEqually, type LedgerChange } from "@/lib/ledger";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useLedger } from "./LedgerProvider";
 import { EMPTY_PERSON_CHOICE, PersonPicker, resolvePersonChoice, type PersonChoice } from "./PersonPicker";
-import { FormSectionTitle, ledgerMoney, newId, useLedgerSave } from "./ledgerUi";
+import { ConfirmDelete, FormSectionTitle, ledgerMoney, newId, useLedgerSave } from "./ledgerUi";
 
 interface ShareRow {
   key: string;
@@ -212,16 +212,17 @@ export function ExpenseFormModal({ expenseId }: { expenseId?: string }) {
         </Button>
         {existing && (
           <div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              leftIcon={<Trash2 className="h-4 w-4" />}
-              disabled={pending || hasPayments}
-              onClick={() => save([{ entity: "ledger_expense", op: "DELETE", id, payload: {} }], close)}
-            >
-              Delete expense
-            </Button>
+            <ConfirmDelete
+              what="expense"
+              name={existing.title}
+              detail={ledgerMoney(Math.round(Number(existing.total_amount) * 100), existing.currency)}
+              note="What people owe for it is deleted too."
+              icon={ReceiptText}
+              pending={pending}
+              error={error}
+              disabled={hasPayments}
+              onConfirm={() => save([{ entity: "ledger_expense", op: "DELETE", id, payload: {} }], close)}
+            />
             {hasPayments && <p className="mt-1 text-[11px] text-fg-subtle">An expense with payments is kept for the history.</p>}
           </div>
         )}

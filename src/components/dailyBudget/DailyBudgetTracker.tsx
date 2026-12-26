@@ -233,7 +233,7 @@ export function DailyBudgetTracker({
 
 function SetupCard({ onSetup, hasExpenses }: { onSetup: () => void; hasExpenses: boolean }) {
   return (
-    <section className="glass-strong glass-edge animate-rise overflow-hidden rounded-3xl p-5 sm:p-7">
+    <section className="glass-strong glass-edge overflow-hidden rounded-3xl p-5 sm:p-7">
       <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--aurora-3),transparent_70%)]" />
       <div className="relative flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
@@ -270,7 +270,7 @@ function TodayOverview({
 }) {
   const negative = overview.available < 0;
   return (
-    <section aria-label="Today" className="glass-strong glass-edge animate-rise overflow-hidden rounded-3xl p-4 sm:p-7">
+    <section aria-label="Today" className="glass-strong glass-edge overflow-hidden rounded-3xl p-4 sm:p-7">
       <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--aurora-3),transparent_70%)]" />
       <div className="relative flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-xs font-medium text-fg-muted">

@@ -26,6 +26,7 @@ import {
   type TransactionType,
 } from "@/lib/transactions";
 import { toastSaved } from "@/lib/toast";
+import { useListChanges } from "@/lib/useListChanges";
 
 type TransactionFilter = "all" | TransactionType;
 const SWIPE_ACTION_WIDTH = 84;
@@ -108,9 +109,13 @@ export function TransactionHistory({
   const [viewingManaged, setViewingManaged] = useState<{ transaction: TransactionRecord; info: ManagedTransactionInfo } | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(TRANSACTION_PAGE_SIZE);
 
+  // A deleted row stays for a moment so it can collapse; a new one gets a brief highlight.
+  const { added, leaving } = useListChanges(transactions);
+  const leavingIds = useMemo(() => new Set(leaving.map((transaction) => transaction.id)), [leaving]);
+
   const visibleTransactions = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    return [...transactions]
+    return [...transactions, ...leaving]
       .filter((transaction) => filter === "all" || transaction.type === filter)
       .filter((transaction) =>
         query
@@ -126,7 +131,7 @@ export function TransactionHistory({
         return (!startDate || date >= startDate) && (!endDate || date <= endDate);
       })
       .sort((a, b) => transactionSortValue(b).localeCompare(transactionSortValue(a)));
-  }, [categoryId, endDate, filter, search, startDate, transactions]);
+  }, [categoryId, endDate, filter, leaving, search, startDate, transactions]);
 
   const groups = useMemo(() => {
     const byDay = new Map<string, { items: TransactionRecord[]; total: number }>();
@@ -135,11 +140,11 @@ export function TransactionHistory({
       const group = byDay.get(key) ?? { items: [], total: 0 };
       const value = Number(transaction.amount) || 0;
       group.items.push(transaction);
-      group.total += transaction.type === "income" ? value : -value;
+      if (!leavingIds.has(transaction.id)) group.total += transaction.type === "income" ? value : -value;
       byDay.set(key, group);
     }
     return [...byDay.entries()];
-  }, [visibleTransactions]);
+  }, [leavingIds, visibleTransactions]);
 
   const renderedGroups = useMemo(() => {
     let remaining = visibleLimit;
@@ -300,6 +305,8 @@ export function TransactionHistory({
                       transaction={transaction}
                       currency={currency}
                       managed={managed?.get(transaction.id)}
+                      isNew={added.has(transaction.id)}
+                      isLeaving={leavingIds.has(transaction.id)}
                       onEdit={handleEdit}
                       onDelete={handleDelete}
                     />
@@ -472,12 +479,16 @@ const TransactionRow = React.memo(function TransactionRow({
   transaction,
   currency,
   managed,
+  isNew,
+  isLeaving,
   onEdit,
   onDelete,
 }: {
   transaction: TransactionRecord;
   currency: SupportedCurrency;
   managed?: ManagedTransactionInfo;
+  isNew: boolean;
+  isLeaving: boolean;
   onEdit: (transaction: TransactionRecord, managed?: ManagedTransactionInfo) => void;
   onDelete: (transaction: TransactionRecord) => void;
 }) {
@@ -552,12 +563,26 @@ const TransactionRow = React.memo(function TransactionRow({
   };
 
   const revealed = swipeOffset < 0;
+  /** 0 to 1: how far the row is swiped open. Delete fades in with the finger. */
+  const revealProgress = Math.abs(swipeOffset) / SWIPE_ACTION_WIDTH;
 
   return (
-    <li className="group relative flex items-center overflow-hidden">
+    <li
+      inert={isLeaving}
+      className={cn(
+        "group relative flex items-center overflow-hidden",
+        isNew && "row-fresh",
+        isLeaving && "animate-row-out"
+      )}
+    >
       {!managed && (
         <div
-          className="absolute inset-y-0 right-0 flex w-[84px] items-stretch border-l border-danger/20 bg-danger/12 sm:hidden"
+          className={cn(
+            "absolute inset-y-0 right-0 flex w-[84px] items-stretch border-l border-danger/20 bg-danger/12 sm:hidden",
+            !revealed && "pointer-events-none",
+            !isSwiping && "transition-opacity duration-200"
+          )}
+          style={{ opacity: revealProgress }}
           aria-hidden={!revealed}
         >
           <button
@@ -570,7 +595,11 @@ const TransactionRow = React.memo(function TransactionRow({
             aria-label={`Delete ${title}`}
             className="flex w-full touch-manipulation cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-semibold text-danger"
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <Trash2
+              className={cn("h-4 w-4", !isSwiping && "transition-transform duration-200")}
+              style={{ transform: `scale(${0.7 + 0.3 * revealProgress})` }}
+              aria-hidden="true"
+            />
             Delete
           </button>
         </div>
@@ -588,7 +617,9 @@ const TransactionRow = React.memo(function TransactionRow({
         aria-label={managed ? `View ${title} (managed by Installments)` : `Edit ${title}`}
         style={swipeOffset ? { transform: `translate3d(${swipeOffset}px, 0, 0)` } : undefined}
         className={cn(
-          "relative z-10 flex min-w-0 flex-1 touch-pan-y cursor-pointer items-center gap-3 bg-canvas px-3 py-2.5 text-left hover:bg-glass-hover active:bg-glass-hover sm:bg-transparent sm:px-4 sm:py-3",
+          "relative z-10 flex min-w-0 flex-1 touch-pan-y cursor-pointer items-center gap-3 bg-canvas px-3 py-2.5 text-left sm:bg-transparent sm:px-4 sm:py-3",
+          // On phones the row covers Delete, so its pressed colour has to be solid.
+          "active:bg-canvas-pressed sm:hover:bg-glass-hover sm:active:bg-glass-hover",
           !isSwiping && "transition-[transform,background-color] duration-200"
         )}
       >
