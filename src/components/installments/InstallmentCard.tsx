@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays } from "lucide-react";
+import { ProgressFill } from "@/components/ui/ProgressFill";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import {
@@ -113,9 +114,9 @@ export function InstallmentPlanCard({
           aria-valuenow={summary.progress}
           aria-label={`${summary.settledCount} of ${plan.installment_count} installments settled`}
         >
-          <span
-            className={cn("block h-full rounded-full", summary.status === "overdue" ? "bg-danger" : summary.status === "pending" ? "bg-warning" : "bg-brand")}
-            style={{ width: `${summary.progress}%` }}
+          <ProgressFill
+            percent={summary.progress}
+            className={summary.status === "overdue" ? "bg-danger" : summary.status === "pending" ? "bg-warning" : "bg-brand"}
           />
         </div>
       </div>
@@ -126,7 +127,7 @@ export function InstallmentPlanCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-full rounded-2xl border border-line bg-glass-hover p-3.5 text-left transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="w-full rounded-2xl border border-line bg-glass-hover p-3.5 text-left pressable hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       {content}
     </button>

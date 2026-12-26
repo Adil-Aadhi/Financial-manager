@@ -28,7 +28,7 @@ export function Toaster() {
         unstyled: true,
         classNames: {
           toast:
-            "glass-strong glass-edge flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm text-fg",
+            "glass-strong glass-float glass-edge flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm text-fg",
           icon: "shrink-0",
           title: "font-medium text-fg",
           description: "mt-0.5 text-xs text-fg-muted",

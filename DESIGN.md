@@ -102,6 +102,8 @@ because the accent can be red or orange. Always render amounts with `font-money`
 | `glass` | Standard panel: stat cards, chips, nav bars, popovers, the theme toggle |
 | `glass-strong` | Primary focus surface: auth card, modals, sheets, the main dashboard card |
 | `glass-edge` | Add to either one for a light-catching gradient rim (uses `::before`) |
+| `glass-float` | Adds backdrop blur. Only for surfaces content moves behind: navbar, tab bar, sheets, popovers, toasts |
+| `sheet-backdrop` | The blurred page behind a `Modal`, with a light canvas tint. Used only by `Modal` |
 | `bg-brand` | Brand gradient fill: primary buttons, logo mark, progress bars |
 | `glass-track` | Recessed fill for segmented controls, pill inputs and chip tracks inside glass |
 | `cat-tile` / `cat-fill` | Category gradient tile / bar (see Category colours) |
@@ -117,16 +119,16 @@ Example card:
 </section>
 ```
 
-**Materials (Apple-style):** blur and saturation come from the `--glass-blur` / `--glass-blur-strong`
-tokens (44px and 64px on desktop; 24px and 32px on coarse-pointer/mobile devices), and the fills are
-opaque enough that body text stays readable over the aurora. Tune them only in `globals.css`. When
-`backdrop-filter` is unsupported, or the user has *Reduce Transparency* on, panels automatically switch
-to near-solid fills; Reduce Transparency also disables the blur filter.
+**Materials (Apple-style):** in-flow cards are translucent fills without blur, because the aurora behind them
+is already smooth. Floating surfaces add `glass-float`, whose blur comes from `--glass-blur-strong` (64px on
+desktop, 32px on coarse-pointer/mobile devices). Tune these only in `globals.css`. When `backdrop-filter` is
+unsupported, or the user has *Reduce Transparency* on, panels automatically switch to near-solid fills;
+Reduce Transparency also disables the blur filter.
 
 Rules:
-- **Only top-level surfaces blur** (navbar, cards, the auth card, popovers, the tab bar). Controls inside them
-  (inputs, OTP cells, alerts, tiles) must **not** add `backdrop-blur-*`. Nested blur is invisible and
-  slows iPhone scrolling down.
+- **Only floating surfaces blur**, through `glass-float`. Never add it, or `backdrop-blur-*`, to in-flow cards,
+  or the controls inside them. It slows iPhone scrolling down. The one full-screen blur is `sheet-backdrop`,
+  behind an open `Modal`, where the page doesn't scroll.
 - **Popovers, menus and sheets opened from a glass surface must be portalled to `<body>`**
   (`createPortal`, `position: fixed`). A parent with `backdrop-filter` becomes the child's backdrop root,
   so a menu rendered inside the navbar can't blur the page. See `AppearanceMenu` for the pattern.
@@ -168,14 +170,29 @@ Defined as Tailwind animations in `globals.css`:
 
 | Class | Use |
 |---|---|
-| `animate-rise` | Entrance for cards, alerts, and step changes (re-key the wrapper with `key={step}`) |
+| `animate-rise` | Entrance for popovers, alerts and step changes (re-key the wrapper with `key={step}`) |
 | `animate-fade` | Inline helper and error text appearing |
 | `animate-float` | Decorative floating chips (marketing/illustration only) |
 | `animate-shake` | Invalid OTP / failed submission feedback |
 | `animate-sheet` | Bottom sheet sliding up (Modal on mobile) |
+| `animate-bar-in` | Progress bars growing in. Use `ProgressFill`, not the class |
+| `animate-column-in` | Chart columns growing from the baseline (add `origin-bottom`) |
+| `animate-row-out` / `row-fresh` | Deleted row collapsing / new row's fading tint. Driven by `useListChanges` |
+| `pressable` | Tap feedback on cards and rows that open something. Replaces `transition-colors` |
 
-Keep durations between 150 and 300ms for interactions. `prefers-reduced-motion` disables
-motion globally, so don't work around it.
+Rules:
+- **Page entrance is automatic.** `AppShell` puts `page-enter` on `<main>`, so don't add `animate-rise` to page
+  sections. Mark skeletons `aria-busy="true"` to leave them out.
+- **Animate only `transform`, `scale`, `translate` and `opacity`.** Never animate width or height. The one
+  exceptions are `animate-row-out`, which must close the gap it leaves, and resizing a `Modal` sheet.
+- Easing: `ease-smooth` for entrances and movement, `ease-sheet` for bottom sheets. Exits are faster than entrances.
+- Entrances fill `backwards`, not `both`, so finished animations leave no stacking context.
+- `Modal` plays its closing animation even when the parent unmounts it after a save. Nothing extra is needed.
+- No animation library, moving backgrounds, full-page slides or staggered lists.
+
+Keep durations between 150 and 300ms for interactions. Sheets (360ms), money counts, bars and the new-row
+tint may run longer because they never block input. `prefers-reduced-motion` disables motion globally, so
+don't work around it.
 
 The one-document Account Tracker launch layer is the deliberate exception to the interaction
 duration range. Its 420–720ms entrance/exit motion uses the fixed orange-red notebook-and-pen
@@ -203,7 +220,9 @@ Use these; don't re-style raw elements.
 | `ThemeToggle` | Light / Dark / System segmented control |
 | `AccentPicker` | Preset colour swatches + custom colour picker |
 | `AppearanceMenu` | Palette button with a popover containing `ThemeToggle` and `AccentPicker`. Used in every top bar. |
-| `Modal` | `isOpen`, `onClose`, `title`, `description`, `size: sm \| md \| lg`. Portalled glass-strong surface: a **bottom sheet** below `sm` (grabber, `animate-sheet`, safe-area padding, max 92dvh, scrolls) and a centred dialog from `sm` up. Escape and backdrop dismiss. |
+| `Modal` | `isOpen`, `onClose`, `title`, `description`, `size: sm \| md \| lg`. Portalled glass-strong surface: a **bottom sheet** below `sm` (grabber, `animate-sheet`, safe-area padding, max 92dvh, scrolls). The line and title resize it: it stays at the height where it is let go but never grows past the height it opened at, a tap or flick minimizes it to the title, and dragging it to the bottom closes it. The blur behind it weakens as it gets shorter. A centred dialog from `sm` up. Escape and backdrop dismiss. |
+| `ProgressFill` | `percent`, `className` (colour). The fill of a progress bar; goes inside a rounded `overflow-hidden` track. |
+| `AnimatedMoney` | `value`, `currency`. Counts to the new amount when it changes. For hero amounts only. |
 | `CategoryTile` | `icon`, `size: sm \| md \| lg`. Glossy gradient category tile (see Category colours). |
 | `FloatingActionButton` | `onClick`, `label`, `showOnMobile`. Context-aware floating action button (FAB) for page-level primary flows. |
 

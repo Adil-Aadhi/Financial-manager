@@ -75,7 +75,7 @@ export function AppearanceMenu() {
             role="dialog"
             aria-label="Appearance"
             style={{ top: pos.top, right: pos.right }}
-            className="glass-strong glass-edge fixed z-[60] w-[272px] animate-rise rounded-2xl p-4 text-fg"
+            className="glass-strong glass-float glass-edge fixed z-[60] w-[272px] animate-rise rounded-2xl p-4 text-fg"
           >
             <p className="text-xs font-medium text-fg-subtle">Mode</p>
             <ThemeToggle className="mt-2" />

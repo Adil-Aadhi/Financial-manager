@@ -15,6 +15,7 @@ import {
 import { MonthlyBudgetCard } from "@/components/budget/MonthlyBudgetCard";
 import { CategoryTile, categoryStyle } from "@/components/categories/CategoryIcon";
 import { CashFlowChart } from "@/components/home/CashFlowChart";
+import { AnimatedMoney } from "@/components/ui/AnimatedMoney";
 import { Card, CardLink } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionRefreshIndicator } from "@/components/ui/SectionRefreshIndicator";
@@ -28,6 +29,7 @@ import type { MonthTotal } from "@/lib/reports";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
 import { normalizeIncludeInSummary } from "@/lib/accountSummary";
 import { normalizeTransactionDate } from "@/lib/transactions";
+import { useListChanges } from "@/lib/useListChanges";
 
 export interface HomeAccount {
   id: string;
@@ -197,10 +199,11 @@ function HomeDashboard({
   installmentsCard?: React.ReactNode;
 }) {
   const data = useMemo(() => calculateDashboard(snapshot, currency, month.prefix), [snapshot, currency, month.prefix]);
+  const { added } = useListChanges(snapshot.transactions);
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <section className="glass-strong glass-edge relative animate-rise overflow-hidden rounded-3xl p-4 sm:p-7">
+      <section className="glass-strong glass-edge relative overflow-hidden rounded-3xl p-4 sm:p-7">
         <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--aurora-1),transparent_70%)]" />
         <div className="relative flex items-center justify-between">
           <span className="flex items-center gap-2 text-xs font-medium text-fg-muted">
@@ -211,7 +214,7 @@ function HomeDashboard({
           </span>
         </div>
         <p className="relative mt-3 font-money text-[30px] font-bold leading-none tracking-tight text-fg sm:text-5xl">
-          {formatMoney(data.balance, currency)}
+          <AnimatedMoney value={data.balance} currency={currency} />
         </p>
         <p className="relative mt-2 text-xs text-fg-subtle">
           {data.currencyAccountCount === 0
@@ -253,7 +256,7 @@ function HomeDashboard({
                   const income = transaction.type === "income";
                   const transactionCurrency = data.accountById.get(transaction.account_id)?.currency || currency;
                   return (
-                    <Link key={transaction.id} href={`/accounts/${transaction.account_id}`} className="flex items-center gap-3 px-1 py-2.5 transition-colors first:pt-1 last:pb-1 hover:opacity-80">
+                    <Link key={transaction.id} href={`/accounts/${transaction.account_id}`} className={cn("pressable relative flex items-center gap-3 px-1 py-2.5 first:pt-1 last:pb-1 hover:opacity-80", added.has(transaction.id) && "row-fresh after:rounded-lg")}>
                       <CategoryTile icon={transaction.category?.icon} size="md" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-fg">{transaction.description || transaction.category?.name || (income ? "Income" : "Expense")}</p>
@@ -287,7 +290,7 @@ function HomeDashboard({
                 {data.activeAccounts.map((account) => {
                   const totals = data.totalsByAccount.get(account.id);
                   return (
-                    <Link key={account.id} href={`/accounts/${account.id}`} className="flex items-center justify-between rounded-xl border border-line bg-glass-hover p-3 transition-colors hover:border-accent/40">
+                    <Link key={account.id} href={`/accounts/${account.id}`} className="pressable flex items-center justify-between rounded-xl border border-line bg-glass-hover p-3 hover:border-accent/40">
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accent"><Landmark className="h-4 w-4" /></span>
                         <div>

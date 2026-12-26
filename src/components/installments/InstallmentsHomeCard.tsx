@@ -5,6 +5,7 @@ import { CalendarClock } from "lucide-react";
 import { Card, CardLink } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionRefreshIndicator } from "@/components/ui/SectionRefreshIndicator";
+import { ProgressFill } from "@/components/ui/ProgressFill";
 import { cn } from "@/lib/cn";
 import { formatInstallmentDate, upcomingInstallments } from "@/lib/installments";
 import type { InstallmentsServerData } from "@/lib/supabase/installments";
@@ -74,9 +75,9 @@ export function InstallmentsHomeCard({
                       aria-valuenow={progress}
                       aria-label={`${progress}% of installment cycle elapsed`}
                     >
-                      <span
+                      <ProgressFill
+                        percent={progress}
                         className={cn(
-                          "block h-full rounded-full",
                           row.status === "overdue"
                             ? "bg-danger"
                             : row.status === "pending"
@@ -85,7 +86,6 @@ export function InstallmentsHomeCard({
                                 ? "bg-positive"
                                 : "bg-brand"
                         )}
-                        style={{ width: `${progress}%` }}
                       />
                     </div>
                   )}

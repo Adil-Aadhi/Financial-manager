@@ -44,7 +44,7 @@ export function FloatingActionButton({
       aria-label={fabTooltip}
       title={fabTooltip}
       className={cn(
-        "group fixed z-40 cursor-pointer overflow-hidden rounded-full bg-brand text-sm font-semibold text-accent-fg shadow-glow ring-1 ring-inset ring-white/25 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 active:scale-95",
+        "group fixed z-40 cursor-pointer overflow-hidden rounded-full bg-brand text-sm font-semibold text-accent-fg shadow-glow ring-1 ring-inset ring-white/25 transition-[translate,scale,filter] duration-200 hover:-translate-y-0.5 hover:brightness-110 active:scale-95",
         // Desktop-only bottom-right pill
         "bottom-8 right-8 hidden h-14 items-center gap-2 pl-4 pr-5 lg:flex",
         className

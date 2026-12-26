@@ -30,7 +30,7 @@ export function AppShell({ userName, userEmail, currency, children }: AppShellPr
         <AuroraBackground />
 
         <header className="sticky top-0 z-40 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
-          <div className="glass-strong glass-edge mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-2xl pl-3 pr-2 sm:h-16 sm:pl-4 sm:pr-2.5">
+          <div className="glass-strong glass-float glass-edge mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-2xl pl-3 pr-2 sm:h-16 sm:pl-4 sm:pr-2.5">
             <BrandLogo size="sm" />
 
             <TopNav />
@@ -50,7 +50,7 @@ export function AppShell({ userName, userEmail, currency, children }: AppShellPr
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-12 lg:pt-8">
+        <main className="page-enter mx-auto w-full max-w-6xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-12 lg:pt-8">
           {children}
         </main>
 

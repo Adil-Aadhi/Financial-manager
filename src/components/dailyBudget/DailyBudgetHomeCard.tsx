@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { AnimatedMoney } from "@/components/ui/AnimatedMoney";
 import { SectionRefreshIndicator } from "@/components/ui/SectionRefreshIndicator";
 import { calculateDailyBudgetToday } from "@/lib/dailyBudget";
 import { formatMoney } from "@/lib/format";
@@ -38,9 +39,9 @@ export function DailyBudgetHomeCard({
     <Link
       href="/daily-budget"
       aria-label="Open the daily budget tracker"
-      className="group block rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="pressable group block rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
     >
-      <section className="glass-strong glass-edge relative animate-rise overflow-hidden rounded-3xl p-4 transition-colors group-hover:border-line-strong sm:p-7">
+      <section className="glass-strong glass-edge relative overflow-hidden rounded-3xl p-4 transition-colors group-hover:border-line-strong sm:p-7">
         <div className="pointer-events-none absolute -right-20 -bottom-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--aurora-3),transparent_70%)]" />
         <div className="relative flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-xs font-medium text-fg-muted">
@@ -77,7 +78,7 @@ export function DailyBudgetHomeCard({
                 negative ? "text-danger" : "text-positive"
               )}
             >
-              {formatMoney(overview.available, currency)}
+              <AnimatedMoney value={overview.available} currency={currency} />
             </p>
             <p className="relative mt-2 text-xs text-fg-subtle">
               {negative ? "Overspent so far this month" : "Available balance today"}

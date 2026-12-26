@@ -205,7 +205,7 @@ function Bar({
   return (
     <span
       className={cn(
-        "w-2 max-w-3 rounded-t-[3px] transition-[height,opacity] duration-200 sm:w-3",
+        "w-2 max-w-3 rounded-t-[3px] origin-bottom animate-column-in transition-opacity duration-200 sm:w-3",
         className,
         dimmed && "opacity-60"
       )}

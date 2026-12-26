@@ -49,12 +49,11 @@
   --line-strong: rgb(15 23 42 / 0.15);
 
   /* Apple-style materials: heavy blur + saturation, fill opaque enough for body text. */
-  --glass: rgb(255 255 255 / 0.62);
-  --glass-strong: rgb(255 255 255 / 0.76);
+  --glass: rgb(255 255 255 / 0.68);
+  --glass-strong: rgb(255 255 255 / 0.8);
   --glass-input: rgb(255 255 255 / 0.7);
   --glass-hover: rgb(255 255 255 / 0.72);
   --glass-edge: rgb(255 255 255 / 0.95);
-  --glass-blur: blur(44px) saturate(200%) brightness(1.05);
   --glass-blur-strong: blur(64px) saturate(210%) brightness(1.07);
 
   /* Accent is generated from one hue + chroma (set by the accent picker on <html>). */
@@ -94,12 +93,11 @@
   --line: rgb(255 255 255 / 0.08);
   --line-strong: rgb(255 255 255 / 0.15);
 
-  --glass: rgb(24 28 38 / 0.56);
-  --glass-strong: rgb(20 24 33 / 0.72);
+  --glass: rgb(24 28 38 / 0.62);
+  --glass-strong: rgb(20 24 33 / 0.76);
   --glass-input: rgb(255 255 255 / 0.05);
   --glass-hover: rgb(255 255 255 / 0.07);
   --glass-edge: rgb(255 255 255 / 0.16);
-  --glass-blur: blur(44px) saturate(190%);
   --glass-blur-strong: blur(64px) saturate(200%);
 
   --accent: oklch(0.77 var(--accent-c) var(--accent-h));
@@ -126,10 +124,14 @@
   --shadow-glow: 0 10px 34px -10px oklch(0.77 var(--accent-c) var(--accent-h) / 0.6);
 }
 
+:root {
+  --sheet-backdrop-tint: 14%;
+  --sheet-backdrop-radius: 14px;
+}
+
 /* Coarse-pointer/mobile devices get the same glass material with a smaller blur kernel. */
 @media (max-width: 767px), (pointer: coarse) {
   :root {
-    --glass-blur: blur(24px) saturate(175%);
     --glass-blur-strong: blur(32px) saturate(185%);
   }
 }
@@ -183,13 +185,21 @@
   --shadow-glass: var(--shadow-glass);
   --shadow-glow: var(--shadow-glow);
 
-  --animate-rise: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-fade: fade 0.4s ease-out both;
+  /* Motion: entrances use ease-smooth, exits are faster. Entrances fill backwards only, so a
+     finished animation leaves no stacking context behind. */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --animate-rise: rise 0.22s var(--ease-smooth) backwards;
+  --animate-fade: fade 0.2s ease-out backwards;
+  --animate-bar-in: bar-in 0.5s var(--ease-smooth) backwards;
+  --animate-column-in: column-in 0.35s var(--ease-smooth) backwards;
+  --animate-row-out: row-out 0.24s ease-out both;
   --animate-float: float 7s ease-in-out infinite;
   --animate-shake: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-  --animate-sheet: sheet 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-sheet-out: sheet-out 0.26s cubic-bezier(0.4, 0, 1, 1) both;
-  --animate-fall: fall 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-sheet: sheet 0.36s var(--ease-sheet) both;
+  --animate-sheet-out: sheet-out 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-fall: fall 0.18s cubic-bezier(0.4, 0, 1, 1) both;
   --animate-fade-out: fade-out 0.22s ease-in both;
 
   @keyframes sheet {
@@ -201,20 +211,30 @@
   }
 
   @keyframes rise {
-    from { opacity: 0; transform: translateY(14px) scale(0.985); }
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: none; }
   }
   @keyframes fall {
     from { opacity: 1; transform: none; }
-    to { opacity: 0; transform: translateY(14px) scale(0.985); }
+    to { opacity: 0; transform: translateY(8px); }
   }
   @keyframes fade {
     from { opacity: 0; }
     to { opacity: 1; }
   }
   @keyframes fade-out {
-    from { opacity: 1; }
     to { opacity: 0; }
+  }
+  /* The end state is the element's own transform, so one keyframe fits every value. */
+  @keyframes bar-in {
+    from { transform: translateX(-100%); }
+  }
+  @keyframes column-in {
+    from { transform: scaleY(0); }
+  }
+  @keyframes row-out {
+    from { max-height: 5rem; opacity: 1; }
+    to { max-height: 0; opacity: 0; }
   }
   @keyframes float {
     0%, 100% { transform: translateY(0); }
@@ -230,13 +250,12 @@
 
 /* ------------------------------------------------------------- surfaces -- */
 
-/* Standard translucent panel (cards, chips, nav). */
+/* Standard translucent panel (cards, chips). In-flow panels don't blur: the aurora behind them is
+   already smooth, so blurring it costs a lot of GPU time for no visible difference. */
 @utility glass {
   background-color: var(--glass);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-glass);
-  /* Single declaration on purpose: Lightning CSS drops the pair when both use var(). */
-  backdrop-filter: var(--glass-blur);
 }
 
 /* Denser panel for primary content: auth card, modals, sheets. */
@@ -244,8 +263,45 @@
   background-color: var(--glass-strong);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-glass);
+}
+
+/* Blur for surfaces that content moves behind: navbar, tab bar, sheets, popovers, toasts. */
+@utility glass-float {
   /* Single declaration on purpose: Lightning CSS drops the pair when both use var(). */
   backdrop-filter: var(--glass-blur-strong);
+}
+
+/* Behind an open sheet or dialog: the page goes out of focus instead of under a solid layer.
+   Modal sets --sheet-focus from 1 (default height) to 0 (minimized). It scales the radius, not the
+   opacity: a half-transparent blur shows sharp text with a halo instead of a softer blur. */
+@utility sheet-backdrop {
+  background-color: color-mix(in srgb, var(--canvas) calc(var(--sheet-backdrop-tint) * var(--sheet-focus, 1)), transparent);
+  backdrop-filter: blur(calc(var(--sheet-backdrop-radius) * var(--sheet-focus, 1)));
+}
+
+/* Tap feedback for cards and rows that open something. Replaces transition-colors on them. */
+@utility pressable {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale 0.16s var(--ease-smooth),
+    translate 0.2s var(--ease-smooth),
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+  &:active { scale: 0.98; }
+}
+
+/* A row that was just added: a tint that fades away. The row must be position: relative. */
+@utility row-fresh {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    background-color: color-mix(in oklab, var(--accent) 20%, transparent);
+    animation: fade-out 1.4s ease-in both;
+  }
 }
 
 /* Light-catching 1px gradient rim. Add alongside glass / glass-strong.
@@ -355,13 +411,25 @@
   }
 }
 
+/* Page entrance, the same on every signed-in page: each block a page puts in <main> rises once.
+   Skeletons are left out so a loading page doesn't enter twice. */
+.page-enter > :not([aria-busy="true"]) {
+  animation: rise 0.22s var(--ease-smooth) backwards;
+}
+
+/* The copy of a closing sheet (ui/sheetExit.ts) must not replay animations inside it. */
+[data-sheet-ghost] [data-sheet-panel] * {
+  animation: none !important;
+}
+
 /* No blur support, or the user asked for less transparency: use near-solid panels. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --sheet-backdrop-tint: 70%; }
   [data-theme="light"] { --glass: rgb(255 255 255 / 0.92); --glass-strong: rgb(255 255 255 / 0.96); }
   [data-theme="dark"] { --glass: rgb(22 26 35 / 0.94); --glass-strong: rgb(18 22 30 / 0.97); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root { --glass-blur: none; --glass-blur-strong: none; }
+  :root { --glass-blur-strong: none; --sheet-backdrop-radius: 0px; --sheet-backdrop-tint: 70%; }
   [data-theme="light"] { --glass: rgb(255 255 255 / 0.94); --glass-strong: rgb(255 255 255 / 0.97); }
   [data-theme="dark"] { --glass: rgb(22 26 35 / 0.95); --glass-strong: rgb(18 22 30 / 0.98); }
 }

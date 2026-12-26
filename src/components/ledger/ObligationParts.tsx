@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { ProgressFill } from "@/components/ui/ProgressFill";
 import { cn } from "@/lib/cn";
 import { dueDeleteBlock, formatLedgerDate, periodLabel, type LedgerObligationRecord } from "@/lib/ledger";
 import { useLedger } from "./LedgerProvider";
@@ -113,7 +114,7 @@ export function ObligationDetailsModal({ obligationId }: { obligationId: string 
           ))}
         </dl>
         <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Paid so far">
-          <div className="h-full rounded-full bg-positive transition-[width] duration-500" style={{ width: `${percent}%` }} />
+          <ProgressFill percent={percent} className="bg-positive" />
         </div>
         {obligation.note && <p className="rounded-xl border border-line bg-glass-hover px-3 py-2 text-xs text-fg-muted">{obligation.note}</p>}
 

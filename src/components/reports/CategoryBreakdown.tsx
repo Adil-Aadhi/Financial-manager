@@ -5,6 +5,7 @@ import { ChevronDown, PieChart } from "lucide-react";
 import { CategoryTile, categoryStyle } from "@/components/categories/CategoryIcon";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ProgressFill } from "@/components/ui/ProgressFill";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/budget";
 import { formatMoney } from "@/lib/format";
@@ -116,9 +117,10 @@ export function CategoryBreakdown({
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-                      <span
-                        style={{ ...categoryStyle(item.icon), width: `${max > 0 ? (item.total / max) * 100 : 0}%` }}
-                        className="cat-fill block h-full rounded-full"
+                      <ProgressFill
+                        percent={max > 0 ? (item.total / max) * 100 : 0}
+                        style={categoryStyle(item.icon)}
+                        className="cat-fill"
                       />
                     </span>
                     <span className="w-11 shrink-0 text-right font-money text-[11px] font-semibold text-fg-muted">
