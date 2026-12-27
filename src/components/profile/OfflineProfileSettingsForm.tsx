@@ -45,7 +45,8 @@ export function OfflineProfileSettingsForm({
   useLocalContentMark(localProfile != null); // TEMPORARY perf (Step 3 Phase 0)
 
   const profile = localProfile ?? serverProfile;
-  const profileKey = `${profile.id}:${profile.full_name}:${profile.default_currency}:${profile.updated_at ?? ""}`;
+  // Only the values the forms edit: saving an avatar must not reset a name that is being typed.
+  const profileKey = `${profile.id}:${profile.full_name}:${profile.default_currency}`;
 
   return (
     <Form

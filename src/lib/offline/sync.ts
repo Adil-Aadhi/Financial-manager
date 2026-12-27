@@ -271,6 +271,7 @@ async function settle(batch: OutboxEntry[], results: SyncOpResult[]) {
     offlineDb.transactions,
     offlineDb.accounts,
     offlineDb.monthlyBudgets,
+    offlineDb.monthlyLimits,
     offlineDb.dailyBudgetLimits,
     offlineDb.dailyBudgetExpenses,
     offlineDb.subscriptions,
@@ -377,6 +378,8 @@ async function recordServerVersion(entry: OutboxEntry, serverUpdatedAt: string) 
     await offlineDb.accounts.update([entry.ownerId, entry.entityId], { updated_at: serverUpdatedAt });
   } else if (entry.entity === "budget") {
     await offlineDb.monthlyBudgets.update(entry.ownerId, { updated_at: serverUpdatedAt });
+  } else if (entry.entity === "monthly_limit") {
+    await offlineDb.monthlyLimits.update([entry.ownerId, entry.entityId], { updated_at: serverUpdatedAt });
   } else if (entry.entity === "daily_expense") {
     await offlineDb.dailyBudgetExpenses.update([entry.ownerId, entry.entityId], { updated_at: serverUpdatedAt });
   } else if (entry.entity === "daily_limit") {

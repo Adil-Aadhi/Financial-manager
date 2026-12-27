@@ -69,7 +69,7 @@ export function useDailyBudgetMutation() {
   return { run, isPending };
 }
 
-function AmountField({
+export function AmountField({
   id,
   label,
   value,

@@ -286,6 +286,12 @@ Icons: `lucide-react`, sized `h-4 w-4` inside controls and `h-5 w-5` in icon til
   and Spent / Budget limit tiles. Bar and status colour: `positive` below 75%, `warning` from 75%,
   `warning`→`danger` from 90%, `danger` at 100% or more. Status rules and copy live in `lib/budget.ts`.
   Never show a negative "remaining". The empty state sits inside the same card with one Set Budget button.
+  Tapping the card opens `/monthly-budget`; the edit and Set Budget buttons sit above that link (`z-20`)
+  and still open the form.
+- **Monthly budget page** (`/monthly-budget`, `components/budget/MonthlyBudgetHistory`): month hero with
+  arrows and Limit / Used / Free (or Over) tiles, category spending, then every month newest first. Past
+  limits come from `monthly_budget_limits` through `lib/monthlyBudget.ts`; a month without one says
+  "No limit saved" and never borrows today's limit. Editing a past month changes that month only.
 - **Reports** (`/reports`, `components/reports/*`): one filter row (period chips + optional currency
   switch) above everything it scopes; filter changes keep the old render at 50% opacity instead of a
   skeleton. Order: 4 stat tiles (Income, Expenses, Savings, Net cash flow), Monthly comparison
@@ -295,6 +301,9 @@ Icons: `lucide-react`, sized `h-4 w-4` inside controls and `h-5 w-5` in icon til
   `buildReport()` in `lib/reports.ts`, for **one currency at a time**. Never sum different currencies.
 - **Touch-safe hover:** chart hover handlers use `onPointerEnter` with `pointerType === "mouse"` so a tap
   on iPhone doesn't fire hover and click together.
+- **Avatars** (`UserAvatar`, `components/profile/AvatarArt`): the picture the user chose, or the letters of
+  their name. The drawings are illustrations with fixed colours, like category tiles. Only the signed-in
+  user has one; people in the Personal Ledger always show letters.
 - **Local month:** month-based figures use the user's calendar month: `getMonthRange()` from
   `lib/month.ts` with the `ft-tz` cookie (set in `<head>`). Never hard-code a time zone in a page.
 - **Never show fake numbers.** Until a feature exists, show zeros and an `EmptyState`.

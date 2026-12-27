@@ -76,6 +76,19 @@ export interface LocalMonthlyBudget {
 }
 
 /**
+ * Which monthly limit applied from which month (see lib/monthlyBudget.ts). One row per month,
+ * keyed by its first day. A null amount means the budget was removed from that month on.
+ */
+export interface LocalMonthlyLimit {
+  ownerId: string;
+  effective_month: string;
+  user_id: string;
+  amount: number | string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+/**
  * Daily Budget Tracker (independent of accounts and transactions). One limit per effective
  * date, keyed by that date, so a calendar day can never have two allowances.
  */
@@ -190,6 +203,8 @@ export interface LocalSyncMeta {
   ownerId: string;
   completedAt: string;
   budgetAvailable: boolean;
+  /** Monthly limit history. Missing until a snapshot from a history-aware client has completed. */
+  monthlyLimitsAvailable?: boolean;
   /**
    * false until the daily-budget migration is applied. Missing on metas written before the
    * feature existed; read with `=== true`, and the next refresh fills it in.
@@ -213,6 +228,7 @@ export type OutboxEntity =
   | "account"
   | "category"
   | "budget"
+  | "monthly_limit"
   | "daily_expense"
   | "daily_limit"
   | "subscription"
@@ -281,6 +297,7 @@ class FinanceOfflineDatabase extends Dexie {
   categories!: Table<LocalCategory, [string, string]>;
   transactions!: Table<LocalTransaction, [string, string]>;
   monthlyBudgets!: EntityTable<LocalMonthlyBudget, "ownerId">;
+  monthlyLimits!: Table<LocalMonthlyLimit, [string, string]>;
   dailyBudgetLimits!: Table<LocalDailyBudgetLimit, [string, string]>;
   dailyBudgetExpenses!: Table<LocalDailyBudgetExpense, [string, string]>;
   subscriptions!: Table<LocalSubscription, [string, string]>;
@@ -351,6 +368,10 @@ class FinanceOfflineDatabase extends Dexie {
       ledgerExpenses: "&[ownerId+id], ownerId",
       ledgerObligations: "&[ownerId+id], ownerId, [ownerId+person_id], [ownerId+member_id], [ownerId+expense_id]",
       ledgerPayments: "&[ownerId+id], ownerId, [ownerId+obligation_id]",
+    });
+    // v9 adds only the monthly limit history; every existing table is unchanged.
+    this.version(9).stores({
+      monthlyLimits: "&[ownerId+effective_month], ownerId",
     });
   }
 }

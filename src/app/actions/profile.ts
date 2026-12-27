@@ -3,11 +3,14 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { SupportedCurrency } from "@/lib/supabase/profile";
+import { isAvatarId, storedAvatar, type AvatarId } from "@/lib/avatars";
 
 /** Each Settings form sends only its own field; an omitted field is left untouched. */
 export interface UpdateProfileInput {
   fullName?: string;
   defaultCurrency?: SupportedCurrency;
+  /** null goes back to the letters of the user's name. */
+  avatar?: AvatarId | null;
 }
 
 export interface UpdateProfileResponse {
@@ -16,6 +19,7 @@ export interface UpdateProfileResponse {
   data?: {
     fullName?: string;
     defaultCurrency?: SupportedCurrency;
+    updatedAt?: string;
   };
 }
 
@@ -41,7 +45,7 @@ export async function updateProfile(
   const fullName = input.fullName?.trim();
   const defaultCurrency = input.defaultCurrency?.toUpperCase() as SupportedCurrency | undefined;
 
-  if (input.fullName === undefined && input.defaultCurrency === undefined) {
+  if (input.fullName === undefined && input.defaultCurrency === undefined && input.avatar === undefined) {
     return { success: false, error: "Nothing to update." };
   }
 
@@ -67,16 +71,21 @@ export async function updateProfile(
     };
   }
 
+  if (input.avatar !== undefined && input.avatar !== null && !isAvatarId(input.avatar)) {
+    return { success: false, error: "Choose one of the avatars in the list." };
+  }
+
   // 3. Update public.profiles scoped strictly to authenticated user's UUID
   const { data: updatedProfile, error: dbError } = await supabase
     .from("profiles")
     .update({
       ...(fullName ? { full_name: fullName } : {}),
       ...(defaultCurrency ? { default_currency: defaultCurrency } : {}),
+      ...(input.avatar !== undefined ? { avatar_url: storedAvatar(input.avatar) } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", user.id)
-    .select("id")
+    .select("id, updated_at")
     .maybeSingle();
 
   if (dbError) {
@@ -116,6 +125,7 @@ export async function updateProfile(
     data: {
       fullName,
       defaultCurrency,
+      updatedAt: updatedProfile.updated_at ?? undefined,
     },
   };
 }

@@ -6,7 +6,7 @@ import { Lock, Mail, User } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
-import { UserAvatar } from "@/components/layout/UserAvatar";
+import { AvatarPicker } from "@/components/profile/AvatarPicker";
 import { Profile } from "@/lib/supabase/profile";
 import { updateProfile } from "@/app/actions/profile";
 import { markOfflineDataStale } from "@/lib/offline/bootstrap";
@@ -69,7 +69,7 @@ export function ProfileSettingsForm({ initialProfile, userEmail }: ProfileSettin
       )}
 
       <div className="flex items-center gap-3">
-        <UserAvatar name={fullName.trim() || userEmail} />
+        <AvatarPicker name={fullName.trim() || userEmail} />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-fg">{fullName.trim() || "Your name"}</p>
           <p className="truncate text-xs text-fg-subtle">{userEmail}</p>

@@ -5,6 +5,7 @@ import {
 } from "@/lib/accounts";
 import { normalizeIncludeInSummary } from "@/lib/accountSummary";
 import { validateBudgetAmount } from "@/lib/budget";
+import { budgetMonthOf, isMonthStartKey, monthStartKey, validateMonthLimit } from "@/lib/monthlyBudget";
 import {
   addBillCycle,
   isBillAmountType,
@@ -17,6 +18,7 @@ import {
   validateBillPayment,
 } from "@/lib/bills";
 import {
+  addMonths,
   dailyBudgetToday,
   isDateKey,
   roundAmount,
@@ -88,6 +90,7 @@ type Row = Record<string, unknown>;
  *   UPDATE  the row already holds the requested values
  *   DELETE  the row is already gone
  *   budget  one row per user, compared by amount
+ *   monthly_limit  one row per user per month (the entity id is its first day), compared by amount
  *   daily_limit  one row per user per effective date (the entity id), compared by amount
  *
  * Last write wins: a conflict exists when the server row changed after the version this device
@@ -145,14 +148,16 @@ function isOperationShape(op: SyncOperation) {
     !!op &&
     typeof op.opId === "string" &&
     typeof op.ownerId === "string" &&
-    ["transaction", "account", "category", "budget", "daily_expense", "daily_limit", "subscription", "subscription_payment", "bill", "bill_payment", "installment_plan", "installment_payment", ...LEDGER_ENTITIES].includes(op.entity) &&
+    ["transaction", "account", "category", "budget", "monthly_limit", "daily_expense", "daily_limit", "subscription", "subscription_payment", "bill", "bill_payment", "installment_plan", "installment_payment", ...LEDGER_ENTITIES].includes(op.entity) &&
     ["CREATE", "UPDATE", "DELETE"].includes(op.op) &&
     typeof op.entityId === "string" &&
     (op.entity === "budget"
       ? op.entityId === op.ownerId
       : op.entity === "daily_limit"
         ? isDateKey(op.entityId)
-        : UUID.test(op.entityId)) &&
+        : op.entity === "monthly_limit"
+          ? isMonthStartKey(op.entityId) && op.op === "UPDATE"
+          : UUID.test(op.entityId)) &&
     !!op.payload &&
     typeof op.payload === "object" &&
     (op.transactionDateIntent === undefined ||
@@ -229,7 +234,9 @@ async function applyOne(supabase: ServerClient, userId: string, op: SyncOperatio
     case "category":
       return applyCategory(supabase, userId, op);
     case "budget":
-      return applyBudget(supabase, userId, op, editedAt);
+      return applyBudget(supabase, userId, op, editedAt, now);
+    case "monthly_limit":
+      return applyMonthlyLimit(supabase, userId, op, editedAt, now);
     case "daily_expense":
       return applyDailyExpense(supabase, userId, op, editedAt, now);
     case "daily_limit":
@@ -620,7 +627,107 @@ async function applyCategory(supabase: ServerClient, userId: string, op: SyncOpe
 
 /* ------------------------------------------------------------------ monthly budget */
 
-async function applyBudget(supabase: ServerClient, userId: string, op: SyncOperation, editedAt: string): Promise<SyncOpResult> {
+const MONTHLY_HISTORY_MESSAGE = "Run the monthly-budget-history migration before changing past limits.";
+const MONTHLY_HISTORY_MESSAGES = { "42P01": MONTHLY_HISTORY_MESSAGE, PGRST205: MONTHLY_HISTORY_MESSAGE };
+
+/**
+ * The database records a limit change for the month it arrives in. A change made offline in an
+ * earlier month also belongs to that month, so it is recorded there too. Returns a result only
+ * when it could not be stored; a database without the history table is simply skipped.
+ */
+async function rememberLateLimit(
+  supabase: ServerClient,
+  userId: string,
+  op: SyncOperation,
+  amount: number | null,
+  editedAt: string,
+  now: Date
+): Promise<SyncOpResult | null> {
+  const month = budgetMonthOf(new Date(editedAt));
+  if (month >= budgetMonthOf(now)) return null;
+  const effectiveMonth = monthStartKey(month);
+  const { data, error } = await supabase
+    .from("monthly_budget_limits")
+    .select("updated_at")
+    .eq("user_id", userId)
+    .eq("effective_month", effectiveMonth)
+    .maybeSingle();
+  if (error) return error.code in MONTHLY_HISTORY_MESSAGES ? null : fromDbError(op, error);
+  const savedAt = ms((data as Row | null)?.updated_at);
+  if (savedAt !== null && savedAt > ms(editedAt)!) return null; // changed later elsewhere
+  const saved = await supabase
+    .from("monthly_budget_limits")
+    .upsert(
+      { user_id: userId, effective_month: effectiveMonth, amount, updated_at: editedAt },
+      { onConflict: "user_id,effective_month" }
+    );
+  return saved.error ? fromDbError(op, saved.error) : null;
+}
+
+/** One past month's limit; the entity id is the month's first day (see isOperationShape). */
+async function applyMonthlyLimit(
+  supabase: ServerClient,
+  userId: string,
+  op: SyncOperation,
+  editedAt: string,
+  now: Date
+): Promise<SyncOpResult> {
+  const effectiveMonth = op.entityId;
+  const month = effectiveMonth.slice(0, 7);
+  const parse = (value: unknown) => (value === null ? null : roundAmount(Number(value)));
+  const amount = parse(op.payload.amount ?? (op.payload.amount === null ? null : Number.NaN));
+  const invalid = validateMonthLimit(month, amount, budgetMonthOf(now));
+  if (invalid) return rejected(op, invalid);
+
+  const { data, error } = await supabase
+    .from("monthly_budget_limits")
+    .select("id, amount, updated_at")
+    .eq("user_id", userId)
+    .eq("effective_month", effectiveMonth)
+    .maybeSingle();
+  if (error) return fromDbError(op, error as NonNullable<DbError>, MONTHLY_HISTORY_MESSAGES);
+  const row = (data as Row | null) ?? null;
+  const lww = row ? lastWriteWins(row.updated_at, op.baseUpdatedAt, editedAt) : null;
+  const same =
+    row !== null &&
+    (row.amount === null || amount === null
+      ? row.amount === amount
+      : toCents(row.amount as number | string) === toCents(amount));
+  if (lww && !lww.apply && !same) {
+    return done(op, { conflict: lww.conflict, serverUpdatedAt: (row!.updated_at as string) ?? null });
+  }
+
+  // First, so a lost response can't leave the following month with this month's new limit. Only
+  // fills a gap: a limit that month already has is never replaced.
+  if (op.payload.next_amount !== undefined) {
+    const nextAmount = parse(op.payload.next_amount);
+    const nextInvalid = nextAmount === null ? null : validateBudgetAmount(nextAmount);
+    if (nextInvalid) return rejected(op, nextInvalid);
+    const kept = await supabase.from("monthly_budget_limits").upsert(
+      { user_id: userId, effective_month: monthStartKey(addMonths(month, 1)), amount: nextAmount, updated_at: editedAt },
+      { onConflict: "user_id,effective_month", ignoreDuplicates: true }
+    );
+    if (kept.error) return fromDbError(op, kept.error, MONTHLY_HISTORY_MESSAGES);
+  }
+  if (same) return already(op, (row!.updated_at as string) ?? null);
+
+  const saved = await supabase
+    .from("monthly_budget_limits")
+    .upsert(
+      { user_id: userId, effective_month: effectiveMonth, amount, updated_at: editedAt },
+      { onConflict: "user_id,effective_month" }
+    );
+  if (saved.error) return fromDbError(op, saved.error, MONTHLY_HISTORY_MESSAGES);
+  return done(op, { conflict: lww?.conflict, serverUpdatedAt: editedAt });
+}
+
+async function applyBudget(
+  supabase: ServerClient,
+  userId: string,
+  op: SyncOperation,
+  editedAt: string,
+  now: Date
+): Promise<SyncOpResult> {
   const { data, error } = await supabase.from("monthly_budgets").select("id, amount, updated_at").eq("user_id", userId).maybeSingle();
   if (error) return fromDbError(op, error as NonNullable<DbError>);
   const row = (data as Row | null) ?? null;
@@ -629,6 +736,8 @@ async function applyBudget(supabase: ServerClient, userId: string, op: SyncOpera
     if (!row) return already(op, null);
     const lww = lastWriteWins(row.updated_at, op.baseUpdatedAt, editedAt);
     if (!lww.apply) return done(op, { conflict: lww.conflict, serverUpdatedAt: (row.updated_at as string) ?? null });
+    const late = await rememberLateLimit(supabase, userId, op, null, editedAt, now);
+    if (late) return late;
     const removed = await supabase.from("monthly_budgets").delete().eq("user_id", userId);
     if (removed.error) return fromDbError(op, removed.error);
     return done(op, { conflict: lww.conflict, serverUpdatedAt: null });
@@ -644,6 +753,8 @@ async function applyBudget(supabase: ServerClient, userId: string, op: SyncOpera
     const lww = lastWriteWins(row.updated_at, op.baseUpdatedAt, editedAt);
     if (!lww.apply) return done(op, { conflict: lww.conflict, serverUpdatedAt: (row.updated_at as string) ?? null });
   }
+  const late = await rememberLateLimit(supabase, userId, op, value, editedAt, now);
+  if (late) return late;
   // Same upsert as saveMonthlyBudgetAction; the table's trigger maintains updated_at.
   const saved = await supabase
     .from("monthly_budgets")

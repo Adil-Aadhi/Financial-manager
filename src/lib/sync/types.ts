@@ -8,6 +8,7 @@ export type SyncEntity =
   | "account"
   | "category"
   | "budget"
+  | "monthly_limit"
   | "daily_expense"
   | "daily_limit"
   | "subscription"
