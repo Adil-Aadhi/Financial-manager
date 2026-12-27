@@ -3,15 +3,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { offlineDb } from "./db";
 import { FIXED_OFFLINE_ROUTES, LEDGER_ENTRY_ROUTE, LEDGER_ROUTES, createOnDemandRouteWarmer, type RouteWarmerEnv } from "./warmRoutes";
 
-/** The startup list exactly as it was before the Personal Ledger existed. */
-const ORIGINAL_STARTUP_ROUTES = [
+/** Every page stored at startup. The Personal Ledger is deliberately not one of them. */
+const STARTUP_ROUTES = [
   "/home", "/transactions", "/categories", "/trash", "/reports", "/settings",
-  "/daily-budget", "/subscriptions", "/bills", "/installments",
+  "/daily-budget", "/monthly-budget", "/subscriptions", "/bills", "/installments",
 ];
 
 describe("startup page warming", () => {
-  it("is exactly the list from before the Personal Ledger: existing pages unchanged, no ledger page", () => {
-    expect([...FIXED_OFFLINE_ROUTES]).toEqual(ORIGINAL_STARTUP_ROUTES);
+  it("is exactly the known list, with no ledger page", () => {
+    expect([...FIXED_OFFLINE_ROUTES]).toEqual(STARTUP_ROUTES);
     expect(FIXED_OFFLINE_ROUTES.some((route) => route.startsWith("/ledger"))).toBe(false);
   });
 

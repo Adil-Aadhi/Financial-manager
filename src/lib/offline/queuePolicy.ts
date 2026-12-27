@@ -3,7 +3,7 @@ import type { LedgerEntity } from "@/lib/ledger";
 
 export interface QueuePolicyEntry {
   seq?: number;
-  entity: "transaction" | "account" | "category" | "budget" | "daily_expense" | "daily_limit" | "subscription" | "subscription_payment" | "bill" | "bill_payment" | "installment_plan" | "installment_payment" | LedgerEntity;
+  entity: "transaction" | "account" | "category" | "budget" | "monthly_limit" | "daily_expense" | "daily_limit" | "subscription" | "subscription_payment" | "bill" | "bill_payment" | "installment_plan" | "installment_payment" | LedgerEntity;
   entityId: string;
   op: "CREATE" | "UPDATE" | "DELETE";
   payload: Record<string, unknown>;

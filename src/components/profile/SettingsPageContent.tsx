@@ -99,7 +99,7 @@ export function SettingsPageContent() {
         <div className="glass glass-float glass-edge sticky top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-30 mb-4 flex items-center gap-1 rounded-2xl p-1.5 sm:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.5rem)] sm:mb-6">
           <SettingsNavigation categories={CATEGORIES} active={active} onSelect={setActive} orientation="horizontal" />
           <div className="ml-1 border-l border-line pl-1">
-            <SignOutButton variant="icon" className="h-10 w-10" />
+            <SignOutButton variant="icon" className="h-10 w-10 text-danger" />
           </div>
         </div>
       </div>

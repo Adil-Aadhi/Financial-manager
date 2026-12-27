@@ -26,6 +26,7 @@ export async function syncOutboxAction(operations: unknown): Promise<SyncBatchRe
     revalidatePath("/categories");
     revalidatePath("/trash");
     revalidatePath("/daily-budget");
+    revalidatePath("/monthly-budget");
     revalidatePath("/subscriptions");
     revalidatePath("/bills");
     revalidatePath("/installments");

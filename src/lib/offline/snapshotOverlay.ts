@@ -4,6 +4,7 @@ import type {
   LocalDailyBudgetExpense,
   LocalDailyBudgetLimit,
   LocalMonthlyBudget,
+  LocalMonthlyLimit,
   LocalTransaction,
   LocalSubscription,
   LocalSubscriptionPayment,
@@ -13,6 +14,8 @@ import type {
   LocalInstallmentPlan,
   OutboxEntry,
 } from "./db";
+import { budgetMonthOf, monthStartKey } from "@/lib/monthlyBudget";
+import { addMonths } from "@/lib/dailyBudget";
 import { isAmbiguousLegacyTransactionDateUpdate, normalizeTransactionDate } from "@/lib/transactions";
 import { isLedgerEntity } from "@/lib/ledger";
 import { EMPTY_LEDGER_LOCAL_ROWS, overlayLedger, type LedgerLocalRows, type LedgerOverlayEntry } from "./ledgerOverlay";
@@ -22,6 +25,8 @@ export interface LocalSnapshotRows {
   categories: LocalCategory[];
   transactions: LocalTransaction[];
   budget: LocalMonthlyBudget | null;
+  /** Monthly limit history. Optional so callers written before the feature still work. */
+  monthlyLimits?: LocalMonthlyLimit[];
   /** Daily Budget Tracker rows. Optional so callers written before the feature still work. */
   dailyLimits?: LocalDailyBudgetLimit[];
   dailyExpenses?: LocalDailyBudgetExpense[];
@@ -65,6 +70,16 @@ export function overlayOutbox(
   const transactions = byId(server.transactions);
   const previousTransactions = byId(previous.transactions);
   let budget = server.budget;
+  const monthlyLimits = new Map((server.monthlyLimits ?? []).map((row) => [row.effective_month, row]));
+  const setMonthlyLimit = (effectiveMonth: string, amount: number | string | null, editedAt: string) => {
+    monthlyLimits.set(effectiveMonth, {
+      ...(monthlyLimits.get(effectiveMonth) ?? { created_at: editedAt, updated_at: editedAt }),
+      ownerId,
+      effective_month: effectiveMonth,
+      user_id: ownerId,
+      amount,
+    });
+  };
   const dailyLimits = new Map((server.dailyLimits ?? []).map((row) => [row.effective_date, row]));
   const previousDailyLimits = new Map(
     (previous.dailyLimits ?? []).map((row) => [row.effective_date, row])
@@ -198,6 +213,18 @@ export function overlayOutbox(
           user_id: ownerId,
         } as LocalDailyBudgetExpense);
       }
+      continue;
+    }
+
+    if (entry.entity === "monthly_limit") {
+      // Same order as the server: the following month keeps its limit, then this month changes.
+      const { amount, next_amount: nextAmount } = entry.payload as {
+        amount: number | null;
+        next_amount?: number | null;
+      };
+      const next = monthStartKey(addMonths(entry.entityId.slice(0, 7), 1));
+      if (nextAmount !== undefined && !monthlyLimits.has(next)) setMonthlyLimit(next, nextAmount, entry.updatedAt);
+      setMonthlyLimit(entry.entityId, amount, entry.updatedAt);
       continue;
     }
 
@@ -336,6 +363,12 @@ export function overlayOutbox(
       continue;
     }
 
+    // The current limit. The database records it for the month it was changed in.
+    setMonthlyLimit(
+      monthStartKey(budgetMonthOf(new Date(entry.updatedAt))),
+      entry.op === "DELETE" ? null : (entry.payload.amount as number),
+      entry.updatedAt
+    );
     if (entry.op === "DELETE") {
       budget = null;
     } else {
@@ -354,6 +387,7 @@ export function overlayOutbox(
     categories: [...categories.values()],
     transactions: [...transactions.values()],
     budget,
+    monthlyLimits: [...monthlyLimits.values()],
     dailyLimits: [...dailyLimits.values()],
     dailyExpenses: [...dailyExpenses.values()],
     subscriptions: [...subscriptions.values()],

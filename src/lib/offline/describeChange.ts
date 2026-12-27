@@ -47,6 +47,15 @@ export async function describeChange(entry: OutboxEntry): Promise<string> {
     }
     case "budget":
       return entry.op === "DELETE" ? "Removed the monthly budget" : `Set the monthly budget to ${amountText(payload.amount)}`;
+    case "monthly_limit": {
+      const [year, month] = entry.entityId.split("-").map(Number);
+      const label = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+        new Date(Date.UTC(year, month - 1, 1))
+      );
+      return payload.amount === null
+        ? `Removed the monthly limit for ${label}`
+        : `Set the monthly limit for ${label} to ${amountText(payload.amount)}`;
+    }
     case "daily_expense": {
       if (entry.op === "DELETE") return "Deleted a daily budget expense";
       const stored = await offlineDb.dailyBudgetExpenses.get([entry.ownerId, entry.entityId]);

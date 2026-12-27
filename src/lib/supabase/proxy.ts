@@ -18,6 +18,7 @@ export async function updateSession(request: NextRequest) {
     "/installments",
     "/ledger",
     "/daily-budget",
+    "/monthly-budget",
   ];
   const isProtectedRoute = protectedRoutes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)

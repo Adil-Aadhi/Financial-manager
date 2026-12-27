@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { validateBudgetAmount } from "@/lib/budget";
+import { isMonthKey } from "@/lib/dailyBudget";
+import { monthStartKey } from "@/lib/monthlyBudget";
+import { runSyncBatch } from "@/lib/server/syncApply";
 
 export interface BudgetActionResult {
   success: boolean;
@@ -42,7 +45,50 @@ export async function saveMonthlyBudgetAction(amount: number): Promise<BudgetAct
   }
 
   revalidatePath("/home");
+  revalidatePath("/monthly-budget");
   return { success: true, amount: Number(data.amount) };
+}
+
+/**
+ * Sets (or with null, removes) one past month's limit. Runs through runSyncBatch, so online and
+ * offline changes share the same validation and ownership checks. `nextAmount` is the limit the
+ * following month keeps when it has no record of its own (see followingMonthLimit).
+ */
+export async function setMonthLimitAction(input: {
+  month: string;
+  amount: number | null;
+  nextAmount?: number | null;
+}): Promise<BudgetActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "You must be signed in to change a limit." };
+  if (!isMonthKey(input.month)) return { success: false, error: "Choose a valid month." };
+
+  const response = await runSyncBatch(supabase, user.id, [
+    {
+      opId: crypto.randomUUID(),
+      seq: 1,
+      ownerId: user.id,
+      entity: "monthly_limit",
+      entityId: monthStartKey(input.month),
+      op: "UPDATE",
+      payload: {
+        amount: input.amount,
+        ...(input.nextAmount === undefined ? {} : { next_amount: input.nextAmount }),
+      },
+      // Direct online edit: there is no older device version to compare against.
+      baseUpdatedAt: null,
+      editedAt: new Date().toISOString(),
+    },
+  ]);
+  const result = response.results[0];
+  if (result?.status === "applied" || result?.status === "already-applied") {
+    revalidatePath("/monthly-budget");
+    return { success: true };
+  }
+  return { success: false, error: result?.error ?? response.error ?? "Unable to save this limit." };
 }
 
 /** Remove the signed-in user's monthly budget. Transactions are untouched. */
@@ -61,5 +107,6 @@ export async function deleteMonthlyBudgetAction(): Promise<BudgetActionResult> {
   }
 
   revalidatePath("/home");
+  revalidatePath("/monthly-budget");
   return { success: true };
 }

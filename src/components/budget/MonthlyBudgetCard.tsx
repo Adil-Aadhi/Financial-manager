@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { CircleAlert, CircleCheck, Pencil, Target, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, CircleAlert, CircleCheck, Pencil, Target, TriangleAlert } from "lucide-react";
 import { AnimatedMoney } from "@/components/ui/AnimatedMoney";
 import { Button } from "@/components/ui/Button";
 import { ProgressFill } from "@/components/ui/ProgressFill";
@@ -13,7 +14,8 @@ import type { SupportedCurrency } from "@/lib/supabase/profile";
 import { MonthlyBudgetModal } from "./MonthlyBudgetModal";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 
-const LEVEL_STYLES: Record<BudgetLevel, { bar: string; text: string; icon: React.ReactNode }> = {
+/** Bar, text and icon for each budget level. Shared with the Monthly budget page. */
+export const LEVEL_STYLES: Record<BudgetLevel, { bar: string; text: string; icon: React.ReactNode }> = {
   within: {
     bar: "bg-positive",
     text: "text-positive",
@@ -45,7 +47,10 @@ export interface MonthlyBudgetCardProps {
   monthLabel: string;
 }
 
-/** Home dashboard card: one overall monthly limit vs this month's expenses. */
+/**
+ * Home dashboard card: one overall monthly limit vs this month's expenses. Tapping the card opens
+ * /monthly-budget (every month); the edit and set buttons sit above that link and open the form.
+ */
 export function MonthlyBudgetCard({
   available,
   limit,
@@ -65,14 +70,15 @@ export function MonthlyBudgetCard({
       </span>
       <div className="flex items-center gap-1.5">
         <SectionRefreshIndicator scope="monthly-budget" />
-        <span className="rounded-full border border-line bg-glass-hover px-2.5 py-0.5 text-[11px] font-semibold text-fg-muted">
+        <span className="flex items-center gap-1 rounded-full border border-line bg-glass-hover px-2.5 py-0.5 text-[11px] font-semibold text-fg-muted transition-colors group-hover:text-fg">
           {monthLabel}
+          {available && <ArrowUpRight className="h-3 w-3" aria-hidden="true" />}
         </span>
         {available && limit !== null && (
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 gap-1 px-2.5"
+            className="relative z-20 h-8 gap-1 px-2.5"
             onClick={() => setIsModalOpen(true)}
             title={isOnline ? undefined : "Changes are saved on this device and synced later"}
             aria-label="Edit budget"
@@ -89,7 +95,7 @@ export function MonthlyBudgetCard({
     <>
       <section
         aria-label="Monthly budget"
-        className="glass-strong glass-edge overflow-hidden rounded-3xl p-4 sm:p-7"
+        className="glass-strong glass-edge group overflow-hidden rounded-3xl p-4 transition-[scale,border-color] duration-150 ease-smooth hover:border-line-strong has-[>a:active]:scale-[0.98] sm:p-7"
       >
         <div className="pointer-events-none absolute -left-16 -bottom-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,var(--aurora-2),transparent_70%)]" />
         {header}
@@ -112,6 +118,14 @@ export function MonthlyBudgetCard({
           <p className="relative mt-3 text-[11px] text-fg-subtle">
             You are offline. Budget changes are saved on this device and sync later.
           </p>
+        )}
+        {/* Covers the whole card; the buttons above it (z-20) keep their own taps. */}
+        {available && (
+          <Link
+            href="/monthly-budget"
+            aria-label="Open the monthly budget history"
+            className="absolute inset-0 z-10 rounded-3xl [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50"
+          />
         )}
       </section>
 
@@ -146,7 +160,7 @@ function EmptyBudget({ onSet, enabled }: { onSet: () => void; enabled: boolean }
         onClick={onSet}
         disabled={!enabled}
         title={enabled ? undefined : "Connect to the internet to set a budget"}
-        className="w-full shrink-0 sm:w-auto"
+        className="relative z-20 w-full shrink-0 sm:w-auto"
         leftIcon={<Target className="h-4 w-4" />}
       >
         Set Budget

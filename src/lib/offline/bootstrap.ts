@@ -114,6 +114,15 @@ interface BudgetRow {
   updated_at?: string | null;
 }
 
+interface MonthlyLimitRow {
+  id: string;
+  user_id: string;
+  effective_month: string;
+  amount: number | string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
 interface DailyLimitRow {
   id: string;
   user_id: string;
@@ -303,6 +312,26 @@ async function downloadSnapshot(user: User) {
     }
   );
 
+  // Monthly limit history. Before its migration runs, past months simply have no saved limit.
+  const monthlyLimitsPromise = fetchEveryPage<MonthlyLimitRow>("Monthly budget history", (from, to) =>
+    supabase
+      .from("monthly_budget_limits")
+      .select("id, user_id, effective_month, amount, created_at, updated_at")
+      .eq("user_id", user.id)
+      .order("id")
+      .range(from, to)
+  ).then(
+    (rows) => ({ rows, available: true }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      const missing = [...MISSING_OBJECT_CODES].some((code) => message.includes(code));
+      if (missing || message.includes("monthly_budget_limits")) {
+        return { rows: [] as MonthlyLimitRow[], available: false };
+      }
+      throw error;
+    }
+  );
+
   // Daily Budget Tracker. Before its migration runs the tables don't exist: the feature is
   // then reported unavailable and everything else downloads as before.
   const isMissingDailyTable = (error: unknown) => {
@@ -457,11 +486,12 @@ async function downloadSnapshot(user: User) {
     }
   );
 
-  const [profileResult, accounts, categories, budget, dailyBudget, subscriptions, bills, installments, ledger] = await Promise.all([
+  const [profileResult, accounts, categories, budget, monthlyLimits, dailyBudget, subscriptions, bills, installments, ledger] = await Promise.all([
     profilePromise,
     accountsPromise,
     categoriesPromise,
     budgetPromise,
+    monthlyLimitsPromise,
     dailyBudgetPromise,
     subscriptionsPromise,
     billsPromise,
@@ -495,7 +525,7 @@ async function downloadSnapshot(user: User) {
     default_currency: "USD",
   };
 
-  return { profile, accounts, categories, transactions, budget, dailyBudget, subscriptions, bills, installments, ledger };
+  return { profile, accounts, categories, transactions, budget, monthlyLimits, dailyBudget, subscriptions, bills, installments, ledger };
 }
 
 async function commitSnapshot(user: User, snapshot: Awaited<ReturnType<typeof downloadSnapshot>>) {
@@ -510,6 +540,7 @@ async function commitSnapshot(user: User, snapshot: Awaited<ReturnType<typeof do
       offlineDb.categories,
       offlineDb.transactions,
       offlineDb.monthlyBudgets,
+      offlineDb.monthlyLimits,
       offlineDb.dailyBudgetLimits,
       offlineDb.dailyBudgetExpenses,
       offlineDb.subscriptions,
@@ -578,6 +609,10 @@ async function commitSnapshot(user: User, snapshot: Awaited<ReturnType<typeof do
           budget: snapshot.budget.rows[0]
             ? { ownerId, ...snapshot.budget.rows[0] }
             : null,
+          monthlyLimits: snapshot.monthlyLimits.rows.map(({ id: _id, ...limit }) => {
+            void _id;
+            return { ownerId, ...limit };
+          }),
           dailyLimits: snapshot.dailyBudget.limits.map(({ id: _id, ...limit }) => {
             void _id;
             return { ownerId, ...limit };
@@ -622,6 +657,7 @@ async function commitSnapshot(user: User, snapshot: Awaited<ReturnType<typeof do
         offlineDb.accounts.where("ownerId").equals(ownerId).delete(),
         offlineDb.categories.where("ownerId").equals(ownerId).delete(),
         offlineDb.transactions.where("ownerId").equals(ownerId).delete(),
+        offlineDb.monthlyLimits.where("ownerId").equals(ownerId).delete(),
         offlineDb.dailyBudgetLimits.where("ownerId").equals(ownerId).delete(),
         offlineDb.dailyBudgetExpenses.where("ownerId").equals(ownerId).delete(),
         offlineDb.subscriptions.where("ownerId").equals(ownerId).delete(),
@@ -650,6 +686,7 @@ async function commitSnapshot(user: User, snapshot: Awaited<ReturnType<typeof do
         }))
       );
       if (localRows.budget) await offlineDb.monthlyBudgets.put(localRows.budget);
+      await offlineDb.monthlyLimits.bulkPut(localRows.monthlyLimits ?? []);
       await offlineDb.dailyBudgetLimits.bulkPut(localRows.dailyLimits ?? []);
       await offlineDb.dailyBudgetExpenses.bulkPut(localRows.dailyExpenses ?? []);
       await offlineDb.subscriptions.bulkPut(localRows.subscriptions ?? []);
@@ -675,6 +712,7 @@ async function commitSnapshot(user: User, snapshot: Awaited<ReturnType<typeof do
         ownerId,
         completedAt: new Date().toISOString(),
         budgetAvailable: snapshot.budget.available,
+        monthlyLimitsAvailable: snapshot.monthlyLimits.available,
         dailyBudgetAvailable: snapshot.dailyBudget.available,
         subscriptionsAvailable: snapshot.subscriptions.available,
         billsAvailable: snapshot.bills.available,

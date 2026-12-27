@@ -2,8 +2,7 @@
  * Which pages the app warms (stores for offline use), and when.
  *
  * FIXED_OFFLINE_ROUTES are warmed once per page load for every signed-in user (OfflineDataProvider).
- * It is exactly the list the app had before the Personal Ledger existed: the ledger's six pages are
- * NOT in it, so users who never open the ledger cost the server nothing extra at startup.
+ * The Personal Ledger's six pages are NOT in it, so users who never open the ledger cost the server nothing extra at startup.
  *
  * Ledger pages are warmed on demand instead (createOnDemandRouteWarmer below): the entry page when
  * the ledger is opened and its data is on this device, and a section page when the user shows
@@ -19,6 +18,7 @@ export const FIXED_OFFLINE_ROUTES = [
   "/reports",
   "/settings",
   "/daily-budget",
+  "/monthly-budget",
   "/subscriptions",
   "/bills",
   "/installments",

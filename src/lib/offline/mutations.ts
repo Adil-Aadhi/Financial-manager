@@ -10,6 +10,7 @@ import {
   type AccountGroup,
 } from "@/lib/accounts";
 import { validateBudgetAmount } from "@/lib/budget";
+import { budgetMonthOf, followingMonthLimit, monthStartKey, validateMonthLimit } from "@/lib/monthlyBudget";
 import {
   addBillCycle,
   isBillLifecycle,
@@ -24,6 +25,7 @@ import {
   roundAmount,
   validateDailyExpenseInput,
   validateDailyLimitInput,
+  addMonths,
   type DailyExpenseInput,
   type DailyLimitInput,
 } from "@/lib/dailyBudget";
@@ -109,6 +111,7 @@ const TEN_DAYS_IN_MS = ACCOUNT_RESTORE_WINDOW_MS;
 const MOVABLE_ENTITIES = new Set<OutboxEntity>([
   "transaction",
   "budget",
+  "monthly_limit",
   "daily_expense",
   "daily_limit",
   "subscription_payment",
@@ -296,6 +299,7 @@ const WRITE_TABLES = [
   offlineDb.categories,
   offlineDb.transactions,
   offlineDb.monthlyBudgets,
+  offlineDb.monthlyLimits,
   offlineDb.dailyBudgetLimits,
   offlineDb.dailyBudgetExpenses,
   offlineDb.subscriptions,
@@ -715,6 +719,26 @@ export function deleteCategoryLocally(ownerId: string, categoryId: string) {
 
 /* ---------------------------------------------------------------- monthly budget */
 
+/** Stores one month's limit on this device. The caller queues the change for the server. */
+async function putMonthlyLimit(ownerId: string, effectiveMonth: string, amount: number | null, now: string) {
+  const existing = await offlineDb.monthlyLimits.get([ownerId, effectiveMonth]);
+  await offlineDb.monthlyLimits.put({
+    ownerId,
+    effective_month: effectiveMonth,
+    user_id: ownerId,
+    amount,
+    created_at: existing?.created_at ?? now,
+    updated_at: now,
+  });
+}
+
+/** Mirrors the database trigger: the current limit is remembered for the month it changed in. */
+async function rememberCurrentLimit(ownerId: string, amount: number | null, now: string) {
+  const meta = await offlineDb.syncMeta.get(ownerId);
+  if (meta?.monthlyLimitsAvailable !== true) return;
+  await putMonthlyLimit(ownerId, monthStartKey(budgetMonthOf(new Date(now))), amount, now);
+}
+
 export function saveBudgetLocally(ownerId: string, amount: number) {
   return inLocalTransaction(async () => {
     await requireLocalSnapshot(ownerId);
@@ -736,6 +760,7 @@ export function saveBudgetLocally(ownerId: string, amount: number) {
       created_at: existing?.created_at ?? now,
       updated_at: now,
     });
+    await rememberCurrentLimit(ownerId, value, now);
     // One budget per user; the server upserts on user_id, so the entity id is the owner.
     await enqueue(ownerId, "budget", ownerId, existing ? "UPDATE" : "CREATE", { user_id: ownerId, amount: value }, existing?.updated_at ?? null);
   });
@@ -747,7 +772,42 @@ export function deleteBudgetLocally(ownerId: string) {
     const existing = await offlineDb.monthlyBudgets.get(ownerId);
     if (!existing) throw new LocalMutationError("There is no budget to remove.");
     await offlineDb.monthlyBudgets.delete(ownerId);
+    await rememberCurrentLimit(ownerId, null, new Date().toISOString());
     await enqueue(ownerId, "budget", ownerId, "DELETE", { user_id: ownerId }, existing.updated_at ?? null);
+  });
+}
+
+/** Sets (or with null, removes) the limit of one past month. No other month changes. */
+export function setMonthLimitLocally(ownerId: string, month: string, amount: number | null) {
+  return inLocalTransaction(async () => {
+    await requireLocalSnapshot(ownerId);
+    const meta = await offlineDb.syncMeta.get(ownerId);
+    if (meta?.monthlyLimitsAvailable !== true) {
+      throw new LocalMutationError("Run the monthly-budget-history migration before changing past limits.");
+    }
+    const value = amount === null ? null : roundAmount(amount);
+    const currentMonth = budgetMonthOf();
+    const invalid = validateMonthLimit(month, value, currentMonth);
+    if (invalid) throw new LocalMutationError(invalid);
+
+    const [limits, budget] = await Promise.all([
+      offlineDb.monthlyLimits.where("ownerId").equals(ownerId).toArray(),
+      offlineDb.monthlyBudgets.get(ownerId),
+    ]);
+    const effectiveMonth = monthStartKey(month);
+    const existing = limits.find((limit) => limit.effective_month === effectiveMonth);
+    const next = followingMonthLimit(limits, month, currentMonth, budget ? Number(budget.amount) : null);
+    const now = new Date().toISOString();
+    if (next !== undefined) await putMonthlyLimit(ownerId, monthStartKey(addMonths(month, 1)), next, now);
+    await putMonthlyLimit(ownerId, effectiveMonth, value, now);
+    await enqueue(
+      ownerId,
+      "monthly_limit",
+      effectiveMonth,
+      "UPDATE",
+      { amount: value, ...(next === undefined ? {} : { next_amount: next }) },
+      existing?.updated_at ?? null
+    );
   });
 }
 

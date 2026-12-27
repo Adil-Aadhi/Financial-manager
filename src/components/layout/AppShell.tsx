@@ -8,7 +8,7 @@ import { FloatingActionButton } from "@/components/ui/FloatingActionButton";
 import type { SupportedCurrency } from "@/lib/supabase/profile";
 import { TopNav } from "./TopNav";
 import { BottomNav } from "./BottomNav";
-import { UserAvatar } from "./UserAvatar";
+import { SignedInAvatar } from "@/components/profile/SignedInAvatar";
 import { FABProvider } from "./FABContext";
 
 interface AppShellProps {
@@ -43,7 +43,7 @@ export function AppShell({ userName, userEmail, currency, children }: AppShellPr
                 title={userEmail ? `${userName} · ${userEmail} · ${currency}` : userName}
                 className="rounded-full"
               >
-                <UserAvatar name={userName} size="sm" />
+                <SignedInAvatar name={userName} />
               </Link>
               <SignOutButton variant="icon" className="hidden lg:flex" />
             </div>
