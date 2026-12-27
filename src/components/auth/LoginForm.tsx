@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Mail } from "lucide-react";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
+import { toastSaved } from "@/lib/toast";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,7 +21,9 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  // Stays pending until Home has opened, so the button keeps its spinner.
+  const [isNavigating, startNavigation] = useTransition();
+  const isBusy = isLoading || isNavigating;
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
   const validate = () => {
@@ -35,7 +38,6 @@ export function LoginForm() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
-    setSuccessMessage(null);
     if (!validate()) return;
 
     setIsLoading(true);
@@ -58,9 +60,11 @@ export function LoginForm() {
       }
 
       if (data?.user) {
-        setSuccessMessage("Redirecting…");
-        router.push("/home");
-        router.refresh();
+        toastSaved("Welcome back");
+        startNavigation(() => {
+          router.push("/home");
+          router.refresh();
+        });
       }
     } catch (err: unknown) {
       setErrorMessage(
@@ -79,12 +83,6 @@ export function LoginForm() {
         </Alert>
       )}
 
-      {successMessage && (
-        <Alert variant="success">
-          {successMessage}
-        </Alert>
-      )}
-
       <Input
         label="Email"
         id="login-email"
@@ -99,7 +97,7 @@ export function LoginForm() {
         }}
         error={errors.email}
         leftIcon={<Mail className="h-4 w-4" />}
-        disabled={isLoading}
+        disabled={isBusy}
         autoFocus
       />
 
@@ -115,7 +113,7 @@ export function LoginForm() {
           if (errors.password) setErrors((p) => ({ ...p, password: undefined }));
         }}
         error={errors.password}
-        disabled={isLoading}
+        disabled={isBusy}
         labelAction={
           <Link
             href="/forgot-password"
@@ -130,10 +128,10 @@ export function LoginForm() {
         type="submit"
         size="lg"
         className="w-full"
-        isLoading={isLoading}
+        isLoading={isBusy}
         rightIcon={<ArrowRight className="h-4 w-4" />}
       >
-        {isLoading ? "Signing in…" : "Sign in"}
+        {isBusy ? "Signing in…" : "Sign in"}
       </Button>
     </form>
   );

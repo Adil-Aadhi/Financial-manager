@@ -1,10 +1,15 @@
 "use client";
 
+import { useEffect } from "react";
 import { CheckCircle2, CloudUpload } from "lucide-react";
 import { Toaster as Sonner } from "sonner";
+import { showSignedOutToast } from "@/lib/toast";
 
 /** App-wide toasts (see src/lib/toast.ts). Glass card that slides in from the top, above the bottom nav. */
 export function Toaster() {
+  // Runs after Sonner's own effect, so it is already listening.
+  useEffect(showSignedOutToast, []);
+
   return (
     <Sonner
       position="top-center"

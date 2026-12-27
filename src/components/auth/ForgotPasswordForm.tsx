@@ -21,6 +21,7 @@ import { PasswordInput } from "@/components/ui/PasswordInput";
 import { PasswordStrength } from "@/components/ui/PasswordStrength";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
+import { toastSaved } from "@/lib/toast";
 import { OtpInput } from "@/components/ui/OtpInput";
 import { AuthStepHeader, StepIndicator } from "./AuthStepHeader";
 
@@ -62,7 +63,6 @@ export function ForgotPasswordForm() {
   const [isUpdating, setIsUpdating] = useState(false);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<{
     email?: string;
     newPassword?: string;
@@ -78,7 +78,6 @@ export function ForgotPasswordForm() {
 
   const clearMessages = () => {
     setErrorMessage(null);
-    setInfoMessage(null);
   };
 
   const validateEmail = () => {
@@ -156,7 +155,7 @@ export function ForgotPasswordForm() {
       if (error) setErrorMessage(error.message);
       else {
         setCooldown(60);
-        setInfoMessage("New code sent.");
+        toastSaved("New code sent");
       }
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : "Could not resend the code. Please try again.");
@@ -311,11 +310,6 @@ export function ForgotPasswordForm() {
           {errorMessage && (
             <Alert variant="error" className="mb-5" onClose={() => setErrorMessage(null)}>
               {errorMessage}
-            </Alert>
-          )}
-          {infoMessage && (
-            <Alert variant="success" className="mb-5" onClose={() => setInfoMessage(null)}>
-              {infoMessage}
             </Alert>
           )}
 

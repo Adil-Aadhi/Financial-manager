@@ -14,6 +14,7 @@ import { setActiveOwnerId } from "@/lib/offline/activeOwner";
 import { clearPrivateRouteCache } from "@/lib/offline/privacy";
 import { coordinateSignOut } from "@/lib/offline/signOutCoordinator";
 import { createClient } from "@/lib/supabase/client";
+import { toastSignedOutAfterReload } from "@/lib/toast";
 
 export const RECOVERY_REQUIRED_MESSAGE =
   "Too many incorrect attempts. Recover your MPIN with a code sent to your registered email.";
@@ -76,7 +77,10 @@ export function LockScreen({ ownerId, onUnlocked }: { ownerId: string; onUnlocke
         clearActiveOwner: () => setActiveOwnerId(null),
         clearPrivateCache: clearPrivateRouteCache,
         signOutBrowser: () => createClient().auth.signOut({ scope: "local" }),
-        navigateToLogin: () => window.location.replace("/login"),
+        navigateToLogin: () => {
+          toastSignedOutAfterReload("Signed out");
+          window.location.replace("/login");
+        },
       });
     });
 

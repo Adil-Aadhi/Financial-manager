@@ -32,6 +32,7 @@ import {
   type ExportResult,
 } from "@/lib/reportExport/runExport";
 import { TRANSACTION_CALENDAR_TIME_ZONE } from "@/lib/month";
+import { toastSaved } from "@/lib/toast";
 
 const ACCOUNT_MODES: { id: AccountMode; label: string }[] = [
   { id: "combined", label: "All combined" },
@@ -202,6 +203,11 @@ export function ExportReportModal({
     onClose();
   };
 
+  const saveDownload = (result: ExportResult) => {
+    downloadBlob(result.blob, result.filename);
+    toastSaved("Report downloaded");
+  };
+
   const startExport = async () => {
     if (running || blocker || !resolved.ok) return;
     const id = ++runId.current;
@@ -228,7 +234,7 @@ export function ExportReportModal({
       // back inside the installed app), and the share sheet needs a fresh tap after the async
       // work, so iOS gets a "Save to Files / Share" button instead of an automatic download.
       const viaShare = shouldUseShareSheet(result.blob, result.filename);
-      if (!viaShare) downloadBlob(result.blob, result.filename);
+      if (!viaShare) saveDownload(result);
       setStatus({ kind: "done", result, viaShare });
     } catch (error) {
       if (runId.current !== id) return;
@@ -260,7 +266,8 @@ export function ExportReportModal({
     if (status.kind !== "done") return;
     const current = status;
     try {
-      await shareBlob(current.result.blob, current.result.filename);
+      const shared = await shareBlob(current.result.blob, current.result.filename);
+      if (shared) toastSaved("Report exported");
       setStatus({ ...current, shareError: undefined });
     } catch {
       setStatus({ ...current, shareError: "Couldn't open the share sheet. Tap the button again." });
@@ -524,7 +531,7 @@ export function ExportReportModal({
               </Button>
             ) : (
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => downloadBlob(doneResult.blob, doneResult.filename)}>
+                <Button size="sm" variant="secondary" onClick={() => saveDownload(doneResult)}>
                   Download again
                 </Button>
                 {shareable && (
