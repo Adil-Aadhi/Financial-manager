@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Mail, MailCheck, RotateCcw, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -9,6 +9,7 @@ import { PasswordInput } from "@/components/ui/PasswordInput";
 import { PasswordStrength } from "@/components/ui/PasswordStrength";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
+import { toastSaved } from "@/lib/toast";
 import { OtpInput } from "@/components/ui/OtpInput";
 import { AuthStepHeader } from "./AuthStepHeader";
 
@@ -37,11 +38,13 @@ export function RegisterForm() {
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
-  const [otpInfo, setOtpInfo] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  // Stays pending until Home has opened, so the button keeps its spinner.
+  const [isNavigating, startNavigation] = useTransition();
+  const isBusy = isLoading || isNavigating;
+  const isCodeBusy = isVerifying || isNavigating;
   const [errors, setErrors] = useState<FieldErrors>({});
 
   // 60-second cooldown for resend
@@ -72,7 +75,6 @@ export function RegisterForm() {
   const handleRegisterSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
-    setSuccessMessage(null);
     if (!validateForm()) return;
 
     setIsLoading(true);
@@ -96,9 +98,11 @@ export function RegisterForm() {
 
       // Email confirmation disabled: session exists immediately
       if (data?.session) {
-        setSuccessMessage("Account created. Redirecting…");
-        router.push("/home");
-        router.refresh();
+        toastSaved("Account created");
+        startNavigation(() => {
+          router.push("/home");
+          router.refresh();
+        });
         return;
       }
 
@@ -106,7 +110,6 @@ export function RegisterForm() {
       setCooldown(60);
       setOtp("");
       setOtpError(null);
-      setOtpInfo(null);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
@@ -118,7 +121,6 @@ export function RegisterForm() {
   const handleVerifyOtp = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setOtpError(null);
-    setOtpInfo(null);
     if (otp.length < 6) {
       setOtpError("Enter all 6 digits.");
       return;
@@ -141,9 +143,11 @@ export function RegisterForm() {
       }
 
       if (data?.session || data?.user) {
-        setSuccessMessage("Verified. Redirecting…");
-        router.push("/home");
-        router.refresh();
+        toastSaved("Account created");
+        startNavigation(() => {
+          router.push("/home");
+          router.refresh();
+        });
       }
     } catch (err: unknown) {
       setOtpError(err instanceof Error ? err.message : "Verification failed. Please try again.");
@@ -156,13 +160,12 @@ export function RegisterForm() {
     if (cooldown > 0 || isResending) return;
     setIsResending(true);
     setOtpError(null);
-    setOtpInfo(null);
     try {
       const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
       if (error) setOtpError(error.message);
       else {
         setCooldown(60);
-        setOtpInfo("New code sent.");
+        toastSaved("New code sent");
       }
     } catch (err: unknown) {
       setOtpError(err instanceof Error ? err.message : "Could not resend the code.");
@@ -194,12 +197,6 @@ export function RegisterForm() {
               {otpError}
             </Alert>
           )}
-          {otpInfo && (
-            <Alert variant="success" onClose={() => setOtpInfo(null)}>
-              {otpInfo}
-            </Alert>
-          )}
-          {successMessage && <Alert variant="success">{successMessage}</Alert>}
         </div>
 
         <form onSubmit={handleVerifyOtp} className="mt-5 space-y-6">
@@ -209,7 +206,7 @@ export function RegisterForm() {
               setOtp(val);
               if (otpError) setOtpError(null);
             }}
-            disabled={isVerifying}
+            disabled={isCodeBusy}
             hasError={Boolean(otpError)}
             autoFocus
           />
@@ -218,11 +215,11 @@ export function RegisterForm() {
             type="submit"
             size="lg"
             className="w-full"
-            isLoading={isVerifying}
+            isLoading={isCodeBusy}
             disabled={otp.length < 6}
             rightIcon={<ArrowRight className="h-4 w-4" />}
           >
-            {isVerifying ? "Verifying…" : "Verify"}
+            {isCodeBusy ? "Verifying…" : "Verify"}
           </Button>
 
           <div className="flex items-center justify-between text-xs">
@@ -247,7 +244,6 @@ export function RegisterForm() {
                 setStep("form");
                 setOtp("");
                 setOtpError(null);
-                setOtpInfo(null);
               }}
               className="cursor-pointer font-medium text-fg-muted transition-colors hover:text-fg"
             >
@@ -272,7 +268,6 @@ export function RegisterForm() {
             {errorMessage}
           </Alert>
         )}
-        {successMessage && <Alert variant="success">{successMessage}</Alert>}
 
         <Input
           label="Name"
@@ -287,7 +282,7 @@ export function RegisterForm() {
           }}
           error={errors.fullName}
           leftIcon={<User className="h-4 w-4" />}
-          disabled={isLoading}
+          disabled={isBusy}
           autoFocus
         />
 
@@ -305,7 +300,7 @@ export function RegisterForm() {
           }}
           error={errors.email}
           leftIcon={<Mail className="h-4 w-4" />}
-          disabled={isLoading}
+          disabled={isBusy}
         />
 
         <div className="space-y-2.5">
@@ -321,7 +316,7 @@ export function RegisterForm() {
               clearError("password");
             }}
             error={errors.password}
-            disabled={isLoading}
+            disabled={isBusy}
           />
           <PasswordStrength password={password} />
         </div>
@@ -339,7 +334,7 @@ export function RegisterForm() {
               clearError("confirmPassword");
             }}
             error={errors.confirmPassword}
-            disabled={isLoading}
+            disabled={isBusy}
           />
           {passwordsMatch && (
             <p className="flex animate-fade items-center gap-1.5 text-xs font-medium text-accent">
@@ -353,10 +348,10 @@ export function RegisterForm() {
           type="submit"
           size="lg"
           className="w-full"
-          isLoading={isLoading}
+          isLoading={isBusy}
           rightIcon={<ArrowRight className="h-4 w-4" />}
         >
-          {isLoading ? "Creating…" : "Create account"}
+          {isBusy ? "Creating…" : "Create account"}
         </Button>
       </form>
     </div>

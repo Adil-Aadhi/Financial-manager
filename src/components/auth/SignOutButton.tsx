@@ -12,6 +12,7 @@ import { offlineDb } from "@/lib/offline/db";
 import { clearPrivateRouteCache, removeLocalOwnerData } from "@/lib/offline/privacy";
 import { coordinateSignOut } from "@/lib/offline/signOutCoordinator";
 import { createClient } from "@/lib/supabase/client";
+import { toastSignedOutAfterReload } from "@/lib/toast";
 
 interface SignOutButtonProps {
   className?: string;
@@ -43,7 +44,12 @@ export function SignOutButton({ className, variant = "row" }: SignOutButtonProps
           removeFromDevice && signingOutOwnerId
             ? () => removeLocalOwnerData(signingOutOwnerId)
             : undefined,
-        navigateToLogin: () => window.location.replace("/login"),
+        navigateToLogin: () => {
+          toastSignedOutAfterReload(
+            removeFromDevice && signingOutOwnerId ? "Signed out. Data removed from this device" : "Signed out"
+          );
+          window.location.replace("/login");
+        },
       });
     });
   };

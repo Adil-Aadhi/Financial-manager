@@ -57,6 +57,9 @@
   --glass-hover: rgb(255 255 255 / 0.72);
   --glass-edge: rgb(255 255 255 / 0.95);
   --glass-blur-strong: blur(64px) saturate(210%) brightness(1.07);
+  --glass-liquid: rgb(255 255 255 / 0.58);
+  --glass-liquid-rim: rgb(255 255 255 / 0.95);
+  --glass-liquid-shadow: rgb(30 50 80 / 0.28);
 
   /* Accent is generated from one hue + chroma (set by the accent picker on <html>). */
   --accent: oklch(0.58 var(--accent-c) var(--accent-h));
@@ -103,6 +106,9 @@
   --glass-hover: rgb(255 255 255 / 0.07);
   --glass-edge: rgb(255 255 255 / 0.16);
   --glass-blur-strong: blur(64px) saturate(200%);
+  --glass-liquid: rgb(26 31 42 / 0.6);
+  --glass-liquid-rim: rgb(255 255 255 / 0.32);
+  --glass-liquid-shadow: rgb(0 0 0 / 0.6);
 
   --accent: oklch(0.77 var(--accent-c) var(--accent-h));
   --accent-strong: oklch(0.69 var(--accent-c) var(--accent-h));
@@ -433,13 +439,53 @@
   [data-theme="light"] { --glass: rgb(255 255 255 / 0.92); --glass-strong: rgb(255 255 255 / 0.96); }
   [data-theme="dark"] { --glass: rgb(22 26 35 / 0.94); --glass-strong: rgb(18 22 30 / 0.97); }
 }
+/* Toast: clear glass with a bright top edge. Unlayered, because it overrides Sonner's own rules.
+   Sonner moves a toast with transform and swipes with data-swiping, so only timing and scale change here. */
+[data-sonner-toast].liquid-toast {
+  border-radius: 24px;
+  border: 1px solid var(--line-strong);
+  background-color: var(--glass-liquid);
+  backdrop-filter: blur(22px) saturate(200%);
+  box-shadow:
+    inset 0 1px 1px var(--glass-liquid-rim),
+    inset 0 -10px 16px -12px var(--glass-liquid-rim),
+    0 18px 40px -14px var(--glass-liquid-shadow);
+  scale: 0.92;
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1.2, 0.36, 1),
+    scale 0.55s cubic-bezier(0.22, 1.2, 0.36, 1),
+    opacity 0.22s ease,
+    height 0.3s var(--ease-smooth);
+}
+[data-sonner-toast].liquid-toast[data-mounted="true"] { scale: 1; }
+/* Sonner unmounts 200ms after closing starts, so leaving must finish within that. */
+[data-sonner-toast].liquid-toast[data-removed="true"] {
+  scale: 0.94;
+  transition: transform 0.19s ease-in, scale 0.19s ease-in, opacity 0.19s ease-in;
+}
+[data-sonner-toast].liquid-toast[data-swiping="true"] { transition: none; }
+/* Cards waiting behind the newest one: their text would show through the glass. */
+[data-sonner-toast].liquid-toast[data-front="false"][data-expanded="false"] > * { opacity: 0; }
+
+.toast-ring {
+  stroke-dasharray: 1;
+  animation: toast-ring var(--toast-duration, 2600ms) linear both;
+}
+/* Sonner's timer stops while the toast is hovered or held; the ring stops with it. */
+[data-sonner-toast]:is([data-expanded="true"], [data-swiping="true"]) .toast-ring { animation-play-state: paused; }
+.toast-glyph { animation: toast-glyph 0.45s 0.12s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes toast-ring { to { stroke-dashoffset: 1; } }
+@keyframes toast-glyph { from { opacity: 0; transform: scale(0.4); } }
+
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass-blur-strong: none; --sheet-backdrop-radius: 0px; --sheet-backdrop-tint: 70%; }
-  [data-theme="light"] { --glass: rgb(255 255 255 / 0.94); --glass-strong: rgb(255 255 255 / 0.97); }
-  [data-theme="dark"] { --glass: rgb(22 26 35 / 0.95); --glass-strong: rgb(18 22 30 / 0.98); }
+  [data-theme="light"] { --glass: rgb(255 255 255 / 0.94); --glass-strong: rgb(255 255 255 / 0.97); --glass-liquid: rgb(255 255 255 / 0.97); }
+  [data-theme="dark"] { --glass: rgb(22 26 35 / 0.95); --glass-strong: rgb(18 22 30 / 0.98); --glass-liquid: rgb(26 31 42 / 0.98); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* A full, still ring instead of one that empties at once. */
+  .toast-ring { animation: none; }
   *,
   *::before,
   *::after {
